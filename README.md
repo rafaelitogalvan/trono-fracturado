@@ -39,7 +39,7 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # typecheck (tsc -b) + build de producción
 npm run preview    # sirve el build
-npm test           # suite completa (343 pruebas)
+npm test           # suite completa (360 pruebas)
 npm run lint       # oxlint
 ```
 
@@ -120,7 +120,7 @@ src/
     ├── hudStatus.ts      # Funciones puras de estado del HUD y resumen de batalla
     ├── CampaignMap.tsx   # Pergamino interactivo con nodos, sellos y tarjeta de misión
     ├── StoryCutscene.tsx # Diálogo cinemático con retratos, máquina de escribir y sonido
-    ├── PortraitAvatar.tsx # Retrato real (`webp`/`jpg`) con respaldo pictórico
+    ├── PortraitAvatar.tsx # Retrato real (`jpg`) con respaldo pictórico
     ├── BattleLoadingOverlay.tsx # Despliegue de ejércitos con barra de progreso
     ├── SettingsPanel.tsx / PauseMenu.tsx / ResultsModal.tsx / ReviewPanel.tsx
     └── ThemeSetter.tsx   # Escala de interfaz y preset gráfico en el documento
@@ -362,6 +362,25 @@ música y efectos, silencio, escala de interfaz (0.85–1.25 vía `--ui-scale`) 
 | `Medio` | 1024² | 0.22 | 70 % | [1, 1.6] |
 | `Alto` | 2048² | 0.30 | 100 % | [1, 2] |
 
+### Identidad de facción y atmósfera de arena
+
+`engine3d/models/modelTint.ts` clona los materiales de cada `.glb` y los separa en dos lenguajes visuales sin
+duplicar ningún archivo: la **Orden del Alba** multiplica el albedo por `#f6f0e4`, sube `metalness` +0.18 y baja
+`roughness` −0.12 hasta parecer acero templado; la **Legión de Ceniza** oscurece hacia `#38282e` conservando
+`normalMap` y `roughnessMap`. Ambos añaden un borde fresnel real inyectado con `onBeforeCompile` sobre
+`MeshStandardMaterial` (ámbar `#ffd98e` a 0.14 frente a brasa `#ff3b1f` a 0.32), compartiendo un único programa de
+shader gracias a `customProgramCacheKey`. Los emblemas flotantes siguen la misma lógica: medallón de marfil con
+glifo oscuro y borde dorado contra medallón de obsidiana con glifo brillante y borde carmesí.
+
+`engine3d/ArenaTerrain.tsx` construye el exterior de cada arena con `<Sky>` y `<Environment>` procedurales
+(`Lightformer`, sin descargas de red), un terreno de 34×34 unidades con relieve esculpido por vértices que
+permanece plano en el área de juego (`engine3d/terrainProfile.ts`), suelos PBR procedurales de 512² con `map`,
+`bumpMap` y `roughnessMap` para hierba, trigo, arena, basalto y losas (`createGroundTextures`), agua con olas
+animadas, aspas de molino girando, espigas y briznas instanciadas que ondulan, palmeras meciéndose, barcos
+balanceándose, estandartes de tela ondeando y motas atmosféricas (polen dorado o brasas) cuya densidad la fija
+el preset gráfico. La vista previa de `ui/ScenarioPreview.tsx` usa una cámara baja y cercana para lucir el
+relieve y el horizonte.
+
 La detección de móvil (`pointer: coarse` o ancho ≤ 820 px) arranca en `Bajo`; el escritorio arranca en
 `Alto` con cinemática `Completa`. Los presets los consumen `ArenaScene` (sombras, DPR, `EffectComposer`),
 `Sparks` y `Weather` (densidad de partículas).
@@ -451,12 +470,13 @@ candado y niebla— resueltos por la función pura `nodeState(completed, unlocke
 abre la **tarjeta de misión**: retrato del comandante rival, objetivo táctico (`Mate`, `Caza al
 Comandante`), dificultad y ELO del perfil, ambiente, recompensa, mejor marca y `Iniciar Capítulo`.
 
-**Retratos reales.** `ui/PortraitAvatar.tsx` carga `/portraits/alistair.webp`, `vespera.webp` y
-`malakor.webp` con cadena de respaldo `.jpg` y `onError` automático; si no hay archivo, dibuja el retrato
+**Retratos reales.** `ui/PortraitAvatar.tsx` carga directamente `/portraits/<id>.jpg` con `onError`
+automático; si no hay archivo, dibuja el retrato
 pictórico de `ui/Portrait.tsx` dentro de un marco circular de bronce/obsidiana con viñeta y sombreado. El
 mismo componente se usa en el HUD de batalla, en la tarjeta de misión y en las cinemáticas, así que el
-juego nunca enseña una imagen rota. (Los archivos actuales son JPEG de 2048² ≈ 3,2 MB cada uno; conviene
-recomprimirlos a WebP ~1024² antes del APK.)
+juego nunca enseña una imagen rota. Los siete retratos están normalizados a 704² (64–125 KB cada uno, 652 KB
+en total) y una prueba verifica que cada ruta declarada exista en `public/portraits/`, de modo que nunca se
+dispara una petición 404.
 
 **Cinemáticas de diálogo.** `ui/StoryCutscene.tsx` presenta 3–4 líneas de apertura y 2 de cierre por
 capítulo sobre un fondo atmosférico propio de la región (paso, puente de lava, fortaleza, catedral,
@@ -523,7 +543,7 @@ selección al pulsar una pieza. Si el navegador no expone `AudioContext`, el mot
 
 ```
 npm run build   # tsc -b estricto + build de Vite
-npm test        # 343 pruebas
+npm test        # 360 pruebas
 npx oxlint      # 0 errores, 0 avisos
 ```
 
@@ -582,7 +602,7 @@ npx oxlint      # 0 errores, 0 avisos
 - 8 pruebas del atlas de campaña: un nodo por capítulo en orden, reparto sin solapamientos, avance de la
   ruta, terreno de cada región, sendero continuo, resolución por id, estado de los sellos y diálogo
   suficiente (3–4 líneas de apertura y ≥2 de cierre) en los cinco capítulos.
-- 10 pruebas de la historia en SSR: fuentes `webp`/`jpg` de los retratos, imagen con marco circular,
+- 11 pruebas de la historia en SSR: fuentes `jpg` de los retratos verificadas contra el disco, imagen con marco circular,
   respaldo pictórico sin archivo, atenuación del interlocutor, pergamino con cinco nodos y sendero, tarjeta
   de misión, crónica vacía con un solo capítulo disponible, prólogo con hablante activo y epílogo con
   informe y reliquia.
@@ -656,4 +676,4 @@ npx oxlint      # 0 errores, 0 avisos
   cinemática, ajustes persistentes con presets gráficos, autoguardado, pantalla de resultados y revisión
   de jugadas.
 - **Pendiente sugerido:** empaquetado con Capacitor para Android (y Electron para escritorio) y compresión
-  de los `.glb` (`gltf-transform`/Draco) para reducir los 18,5 MB actuales del ejército animado.
+  de los `.glb` para reducir los 8,3 MB actuales del ejército animado.

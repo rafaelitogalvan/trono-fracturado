@@ -314,7 +314,9 @@ describe('engine3d · combate conectado al store', () => {
       for (const piece of chess.board().flat()) {
         if (!piece) continue;
         const mounted = pieces.find((node) => node.props.name === `piece-${piece.color}-${piece.type}-${piece.square}`);
-        const position = (mounted?.instance as THREE.Object3D).position;
+        expect(mounted).toBeDefined();
+        if (!mounted) continue;
+        const position = (mounted.instance as THREE.Object3D).position;
         const square = squareToWorld(piece.square);
         expect(position.x).toBeCloseTo(square.x);
         expect(position.z).toBeCloseTo(square.z);

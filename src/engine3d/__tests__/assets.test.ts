@@ -12,6 +12,9 @@ import {
 import {
   createEmberSprite,
   createEmblemTexture,
+  createGroundTextures,
+  emblemStyle,
+  GROUND_KINDS,
   createFlameTexture,
   createMarbleTextures,
   createSlateTextures,
@@ -155,12 +158,29 @@ describe('engine3d · texturas procedurales', () => {
     expect(createEmberSprite()).toBeTruthy();
   });
 
-  it('genera el emblema táctico y lo reutiliza', () => {
-    const emblem = createEmblemTexture('♞', '#f0d68f');
-    expect(emblem).toBeTruthy();
-    expect(emblem.image).toBeTruthy();
-    expect(createEmblemTexture('♞', '#f0d68f')).toBe(emblem);
-    expect(createEmblemTexture('♜', '#f0d68f')).not.toBe(emblem);
+  it('genera el medallón táctico por facción y lo reutiliza', () => {
+    const dawn = createEmblemTexture('♞', 'w');
+    const ash = createEmblemTexture('♞', 'b');
+    expect(dawn).toBeTruthy();
+    expect(dawn.image).toBeTruthy();
+    expect(createEmblemTexture('♞', 'w')).toBe(dawn);
+    expect(createEmblemTexture('♜', 'w')).not.toBe(dawn);
+    expect(ash).not.toBe(dawn);
+    expect(emblemStyle('w').plaque).not.toBe(emblemStyle('b').plaque);
+    expect(emblemStyle('w').border).toBe('#c9a24c');
+    expect(emblemStyle('b').border).toBe('#ff3b1f');
+  });
+
+  it('genera los suelos PBR de cada arena con sus tres mapas', () => {
+    for (const kind of ['grass', 'wheat', 'sand', 'obsidian', 'stone'] as const) {
+      const ground = createGroundTextures(kind);
+      expect(ground.albedo, kind).toBeTruthy();
+      expect(ground.bump, kind).toBeTruthy();
+      expect(ground.roughness, kind).toBeTruthy();
+      expect(ground.emissive, kind).toBeTruthy();
+    }
+    expect(GROUND_KINDS.grass.albedo[0]).not.toBe(GROUND_KINDS.sand.albedo[0]);
+    expect(GROUND_KINDS.obsidian.roughness).toBeLessThan(GROUND_KINDS.grass.roughness);
   });
 
   it('no lanza sin DOM (renderizado del servidor)', () => {

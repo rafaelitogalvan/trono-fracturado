@@ -16,20 +16,56 @@ export interface FactionTint {
   color: THREE.Color;
   emissive: THREE.Color;
   emissiveIntensity: number;
+  metalnessDelta: number;
+  roughnessDelta: number;
+  rimColor: THREE.Color;
+  rimIntensity: number;
+  rimPower: number;
 }
 
 export const FACTION_TINT: Record<PieceColor, FactionTint> = {
   w: {
-    color: new THREE.Color('#fff3dd'),
-    emissive: new THREE.Color('#8a6a2a'),
-    emissiveIntensity: 0.07,
+    color: new THREE.Color('#f6f0e4'),
+    emissive: new THREE.Color('#ffd98e'),
+    emissiveIntensity: 0.14,
+    metalnessDelta: 0.18,
+    roughnessDelta: -0.12,
+    rimColor: new THREE.Color('#ffd98e'),
+    rimIntensity: 0.14,
+    rimPower: 2.6,
   },
   b: {
-    color: new THREE.Color('#ded4dc'),
-    emissive: new THREE.Color('#5c1712'),
-    emissiveIntensity: 0.12,
+    color: new THREE.Color('#38282e'),
+    emissive: new THREE.Color('#ff3b1f'),
+    emissiveIntensity: 0.32,
+    metalnessDelta: 0.1,
+    roughnessDelta: -0.06,
+    rimColor: new THREE.Color('#ff3b1f'),
+    rimIntensity: 0.32,
+    rimPower: 2.0,
   },
 };
+
+export const FACTION_RIM_SHADER_KEY = 'faction-rim-v1';
+
+const RIM_UNIFORM_DECL = 'uniform vec3 uRimColor;\nuniform float uRimIntensity;\nuniform float uRimPower;';
+
+const RIM_FRAGMENT = `#include <emissivemap_fragment>
+  float rimFacing = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+  totalEmissiveRadiance += uRimColor * (uRimIntensity * pow(rimFacing, uRimPower));`;
+
+export function attachFactionRim(material: StandardMaterialLike, tint: FactionTint): void {
+  const rimColor = tint.rimColor.clone();
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uRimColor = { value: rimColor };
+    shader.uniforms.uRimIntensity = { value: tint.rimIntensity };
+    shader.uniforms.uRimPower = { value: tint.rimPower };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${RIM_UNIFORM_DECL}`)
+      .replace('#include <emissivemap_fragment>', RIM_FRAGMENT);
+  };
+  material.customProgramCacheKey = () => FACTION_RIM_SHADER_KEY;
+}
 
 export type StandardMaterialLike = THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
 
@@ -48,6 +84,9 @@ export function tintMaterial(material: THREE.Material, color: PieceColor): THREE
   clone.color.multiply(tint.color);
   clone.emissive = tint.emissive.clone();
   clone.emissiveIntensity = tint.emissiveIntensity;
+  clone.metalness = THREE.MathUtils.clamp(clone.metalness + tint.metalnessDelta, 0, 1);
+  clone.roughness = THREE.MathUtils.clamp(clone.roughness + tint.roughnessDelta, 0, 1);
+  attachFactionRim(clone, tint);
   clone.needsUpdate = true;
   return clone;
 }

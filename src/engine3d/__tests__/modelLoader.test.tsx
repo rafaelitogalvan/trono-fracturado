@@ -7,6 +7,7 @@ import { ModelPiece } from '../ModelPiece';
 import { fadeOutAction, startAction, startIdle, stopMixer } from '../models/modelActions';
 import { modelAvailability } from '../models/modelRegistry';
 import {
+  FACTION_RIM_SHADER_KEY,
   FACTION_TINT,
   MIXAMO_FALLBACK_SCALE,
   MODEL_FORWARD_YAW,
@@ -45,10 +46,52 @@ describe('engine3d · cargador de modelos .glb', () => {
     expect(tinted.color.getHex()).toBe(FACTION_TINT.b.color.getHex());
     expect(tinted.emissive.getHex()).toBe(FACTION_TINT.b.emissive.getHex());
     expect(tinted.emissiveIntensity).toBeCloseTo(FACTION_TINT.b.emissiveIntensity, 5);
-    expect(tinted.metalness).toBe(original.metalness);
-    expect(tinted.roughness).toBe(original.roughness);
+    expect(tinted.metalness).toBeCloseTo(original.metalness + FACTION_TINT.b.metalnessDelta, 5);
+    expect(tinted.roughness).toBeCloseTo(original.roughness + FACTION_TINT.b.roughnessDelta, 5);
     expect(original.color.getHex()).toBe(0xffffff);
     expect(original.emissiveIntensity).toBe(1);
+    expect(original.metalness).toBe(0);
+    expect(original.roughness).toBe(1);
+  });
+
+  it('el Alba sube metalness y baja roughness frente a la Ceniza', () => {
+    const base = new THREE.MeshStandardMaterial({ metalness: 0.2, roughness: 0.8 });
+    const dawn = tintMaterial(base, 'w') as THREE.MeshStandardMaterial;
+    const ash = tintMaterial(base, 'b') as THREE.MeshStandardMaterial;
+
+    expect(dawn.metalness).toBeCloseTo(0.38, 5);
+    expect(dawn.roughness).toBeCloseTo(0.68, 5);
+    expect(ash.metalness).toBeCloseTo(0.3, 5);
+    expect(ash.roughness).toBeCloseTo(0.74, 5);
+    expect(dawn.color.getHex()).not.toBe(ash.color.getHex());
+    const brightness = (color: THREE.Color) => color.r + color.g + color.b;
+    expect(brightness(dawn.color)).toBeGreaterThan(brightness(ash.color) * 3);
+  });
+
+  it('inyecta el fresnel de facci\u00f3n en el shader del material clonado', () => {
+    const base = new THREE.MeshStandardMaterial();
+    const tinted = tintMaterial(base, 'b') as THREE.MeshStandardMaterial;
+    const fragmentShader = [
+      '#include <common>',
+      '#include <emissivemap_fragment>',
+    ].join('\n');
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, fragmentShader };
+
+    tinted.onBeforeCompile(shader as never, null as never);
+
+    expect(shader.fragmentShader).toContain('uniform vec3 uRimColor;');
+    expect(shader.fragmentShader).toContain('totalEmissiveRadiance += uRimColor');
+    expect(shader.fragmentShader).toContain('normalize(vViewPosition)');
+    expect((shader.uniforms.uRimIntensity.value as number)).toBeCloseTo(FACTION_TINT.b.rimIntensity, 5);
+    expect((shader.uniforms.uRimColor.value as THREE.Color).getHex()).toBe(FACTION_TINT.b.rimColor.getHex());
+    expect(tinted.customProgramCacheKey()).toBe(FACTION_RIM_SHADER_KEY);
+    expect(base.customProgramCacheKey()).not.toBe(FACTION_RIM_SHADER_KEY);
+
+    const dawn = tintMaterial(base, 'w') as THREE.MeshStandardMaterial;
+    const dawnShader = { uniforms: {} as Record<string, { value: unknown }>, fragmentShader };
+    dawn.onBeforeCompile(dawnShader as never, null as never);
+    expect((dawnShader.uniforms.uRimIntensity.value as number)).toBeCloseTo(FACTION_TINT.w.rimIntensity, 5);
+    expect(dawn.customProgramCacheKey()).toBe(FACTION_RIM_SHADER_KEY);
   });
 
   it('aplica el tinte a todos los nodos del esqueleto y activa sombras', () => {

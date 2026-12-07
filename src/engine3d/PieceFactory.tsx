@@ -454,17 +454,15 @@ export interface Piece3DProps {
 function Emblem({
   type,
   color,
-  accent,
   height,
 }: {
   type: PieceType;
   color: 'w' | 'b';
-  accent: string;
   height: number;
 }): JSX.Element {
-  const texture = useMemo(() => createEmblemTexture(PIECE_GLYPHS[color][type], accent), [color, type, accent]);
+  const texture = useMemo(() => createEmblemTexture(PIECE_GLYPHS[color][type], color), [color, type]);
   return (
-    <sprite name={`emblem-${color}-${type}`} position={[0, height + 0.2, 0]} scale={[0.5, 0.5, 1]}>
+    <sprite name={`emblem-${color}-${type}`} position={[0, height + 0.2, 0]} scale={[0.52, 0.52, 1]}>
       <spriteMaterial map={texture} transparent depthWrite={false} depthTest={false} toneMapped={false} />
     </sprite>
   );
@@ -486,7 +484,6 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
   const rotation = pieceYaw(piece.color);
   const scale = pieceScale(piece.type) * 0.82;
   const lift = selected ? 0.06 : 0;
-  const accent = piece.color === 'w' ? '#f0d68f' : '#ff8c6a';
 
   const handleClip = useCallback((play: ClipPlayback) => {
     clipRef.current = play;
@@ -538,7 +535,6 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
         <Emblem
           type={piece.type}
           color={piece.color}
-          accent={accent}
           height={showModel ? MODEL_TARGET_HEIGHT : PIECE_TOP[piece.type]}
         />
       ) : null}

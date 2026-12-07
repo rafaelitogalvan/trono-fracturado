@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createElement } from 'react';
@@ -9,15 +10,15 @@ import { useCampaignStore } from '../../store/useCampaignStore';
 import { CampaignMap } from '../CampaignMap';
 import { PortraitAvatar } from '../PortraitAvatar';
 import { StoryCutscene } from '../StoryCutscene';
-import { hasRealPortrait, portraitSources } from '../portraitSources';
+import { PORTRAIT_SOURCES, hasRealPortrait, portraitSources } from '../portraitSources';
 
 const CHAPTER_ONE = getChapter('frontera') ?? CHAPTERS[0];
 
 describe('historia · retratos de comandantes', () => {
-  it('declara las fuentes reales en webp con respaldo jpg', () => {
-    expect(portraitSources('alistair')).toEqual(['/portraits/alistair.webp', '/portraits/alistair.jpg']);
-    expect(portraitSources('vespera')[0]).toBe('/portraits/vespera.webp');
-    expect(portraitSources('malakor')).toHaveLength(2);
+  it('declara una unica fuente jpg por personaje sin sondas 404', () => {
+    expect(portraitSources('alistair')).toEqual(['/portraits/alistair.jpg']);
+    expect(portraitSources('vespera')[0]).toBe('/portraits/vespera.jpg');
+    expect(portraitSources('malakor')).toHaveLength(1);
     expect(hasRealPortrait('alistair')).toBe(true);
     expect(hasRealPortrait('orrin')).toBe(false);
     for (const id of ['lyra', 'aldric', 'valeria'] as const) {
@@ -27,11 +28,20 @@ describe('historia · retratos de comandantes', () => {
 
   it('monta la imagen real con marco circular', () => {
     const html = renderToString(createElement(PortraitAvatar, { character: CHARACTERS.alistair, size: 120 }));
-    expect(html).toContain('src="/portraits/alistair.webp"');
+    expect(html).toContain('src="/portraits/alistair.jpg"');
     expect(html).toContain('alt="Retrato de Lord Alistair"');
     expect(html).toContain('width="120"');
     expect(html).toContain('portrait-avatar-frame');
     expect(html).toContain('portrait-avatar-vignette');
+  });
+
+  it('todas las fuentes declaradas existen en public/portraits', () => {
+    for (const id of Object.keys(PORTRAIT_SOURCES) as (keyof typeof PORTRAIT_SOURCES)[]) {
+      for (const source of portraitSources(id)) {
+        const file = new URL(`../../../public${source}`, import.meta.url);
+        expect(existsSync(file), `falta el retrato ${source}`).toBe(true);
+      }
+    }
   });
 
   it('cae al retrato pictórico cuando no hay archivo', () => {
@@ -84,7 +94,7 @@ describe('historia · mapa de campaña', () => {
     expect(html).toContain('Mate');
     expect(html).toContain('ELO');
     expect(html).toContain('Recompensa');
-    expect(html).toContain('src="/portraits/vespera.webp"');
+    expect(html).toContain('src="/portraits/vespera.jpg"');
     expect(html).toContain('Arsenal ceremonial');
   });
 
@@ -123,7 +133,7 @@ describe('historia · cinemática de diálogo', () => {
     expect(html).toContain('is-idle');
     expect(html).toContain('Continuar');
     expect(html).toContain('Saltar cinemática');
-    expect(html).toContain('src="/portraits/vespera.webp"');
+    expect(html).toContain('src="/portraits/vespera.jpg"');
     expect(html).toContain(`1 / ${CHAPTER_ONE.prologue.length}`);
     expect(html).toContain(CHARACTERS.alistair.name);
     expect(html).toContain(CHARACTERS.alistair.title);

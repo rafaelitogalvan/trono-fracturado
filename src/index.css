@@ -3176,7 +3176,7 @@ button:disabled {
 .atlas-commander {
   position: absolute;
   z-index: 4;
-  transform: translate(-50%, -118%);
+  transform: translate(-50%, -100%) translateY(-18px);
   pointer-events: none;
   filter: drop-shadow(0 4px 6px #000);
 }
