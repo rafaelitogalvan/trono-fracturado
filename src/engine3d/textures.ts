@@ -320,6 +320,36 @@ export function createFlameTexture(): THREE.Texture {
 
 const emblemCache = new Map<string, THREE.Texture>();
 
+export function createCoordinateTexture(text: string, accent: string): THREE.Texture {
+  const key = `coord-${text}-${accent}`;
+  const cached = emblemCache.get(key);
+  if (cached) return cached;
+  const canvas = createProceduralCanvas(64);
+  if (!canvas) {
+    const fallback = fallbackTexture(211);
+    emblemCache.set(key, fallback);
+    return fallback;
+  }
+  const { canvas: element, context } = canvas;
+  context.clearRect(0, 0, 64, 64);
+  context.font = 'bold 44px "Cinzel", "Playfair Display", Georgia, serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineWidth = 6;
+  context.strokeStyle = 'rgba(8, 6, 10, 0.85)';
+  context.strokeText(text, 32, 34);
+  context.fillStyle = accent;
+  context.fillText(text, 32, 34);
+  const texture = new THREE.CanvasTexture(element);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  emblemCache.set(key, texture);
+  return texture;
+}
+
 export function createEmblemTexture(glyph: string, accent: string): THREE.Texture {
   const key = `${glyph}-${accent}`;
   const cached = emblemCache.get(key);

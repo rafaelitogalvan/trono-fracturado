@@ -4,10 +4,13 @@ import { getAmbience } from '../campaign/ambience';
 import { getCosmetic } from '../campaign/cosmetics';
 import { allSquares } from '../core/constants';
 import type { BoardSquare } from '../core/types';
+import { qualityFor } from '../settings/preferences';
 import { useCampaignStore } from '../store/useCampaignStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { useGameStore } from '../store/useGameStore';
 import { GEO, TILE_HEIGHT, squareToWorld } from './geometry';
 import { CombatGhosts } from './CombatGhosts';
+import { BoardCoordinates } from './Coordinates';
 import { CombatStage } from './CombatStage';
 import { applyCosmeticAccent, getArenaMaterials } from './materials';
 import { probePieceModels } from './models/modelRegistry';
@@ -117,6 +120,7 @@ export function Board3D(): JSX.Element {
   const playerColor = useGameStore((state) => state.playerColor);
   const ambienceId = useGameStore((state) => state.ambience);
   const selectedCosmetic = useCampaignStore((state) => state.selectedCosmetic);
+  const particleQuality = qualityFor(useSettingsStore((state) => state.graphics)).particles;
   const materials = useMemo(() => getArenaMaterials(), []);
   const squares = useMemo(() => allSquares(), []);
   const ambience = getAmbience(ambienceId);
@@ -158,6 +162,7 @@ export function Board3D(): JSX.Element {
         );
       })}
       <RunicIndicators />
+      <BoardCoordinates />
       {board.map((piece) => (
         <Piece3D
           key={`${piece.color}${piece.type}-${piece.square}`}
@@ -171,7 +176,7 @@ export function Board3D(): JSX.Element {
       <Torch position={[CORNER, 1.32, -CORNER]} seed={4.7} intensity={ambience.torch.intensity} color={ambience.torch.color} />
       <Torch position={[-CORNER, 1.32, CORNER]} seed={8.1} intensity={ambience.torch.intensity} color={ambience.torch.color} />
       <Torch position={[CORNER, 1.32, CORNER]} seed={2.9} intensity={ambience.torch.intensity} color={ambience.torch.color} />
-      <Sparks />
+      <Sparks quality={particleQuality} />
     </group>
   );
 }

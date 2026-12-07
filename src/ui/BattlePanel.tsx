@@ -5,21 +5,20 @@ import { playInterfaceSound } from '../audio/useSoundBridge';
 import { getChapter } from '../campaign/chapters';
 import { BOT_LEVELS, BOT_PROFILES } from '../core/BotAI';
 import type { BotLevel } from '../core/BotAI';
-import type { CameraMode, MoveRecord } from '../core/types';
+import { PIECE_GLYPHS, PIECE_NAMES_ES } from '../core/constants';
+import type { MoveRecord } from '../core/types';
 import { useGameStore } from '../store/useGameStore';
-
-const CAMERA_LABELS: Record<CameraMode, string> = {
-  tactical: 'Táctica 45°',
-  topdown: 'Cenital',
-  orbital: 'Órbita libre',
-};
 
 function groupMoves(history: MoveRecord[]): { fullmove: number; white?: MoveRecord; black?: MoveRecord }[] {
   const rows: { fullmove: number; white?: MoveRecord; black?: MoveRecord }[] = [];
   for (const record of history) {
     const last = rows[rows.length - 1];
     if (record.color === 'w' || !last || last.fullmove !== record.fullmove) {
-      rows.push({ fullmove: record.fullmove, white: record.color === 'w' ? record : undefined, black: record.color === 'b' ? record : undefined });
+      rows.push({
+        fullmove: record.fullmove,
+        white: record.color === 'w' ? record : undefined,
+        black: record.color === 'b' ? record : undefined,
+      });
     } else {
       last.black = record;
     }
@@ -27,39 +26,73 @@ function groupMoves(history: MoveRecord[]): { fullmove: number; white?: MoveReco
   return rows;
 }
 
-export function BattlePanel(): JSX.Element {
+interface BattlePanelProps {
+  onCollapse: () => void;
+}
+
+export function BattlePanel({ onCollapse }: BattlePanelProps): JSX.Element {
   const history = useGameStore((state) => state.history);
   const difficulty = useGameStore((state) => state.difficulty);
-  const cameraMode = useGameStore((state) => state.cameraMode);
   const isThinking = useGameStore((state) => state.isThinking);
   const isResolving = useGameStore((state) => state.isResolving);
   const mode = useGameStore((state) => state.mode);
   const mission = useGameStore((state) => state.mission);
+  const status = useGameStore((state) => state.status);
+  const battleLog = useGameStore((state) => state.battleLog);
   const setDifficulty = useGameStore((state) => state.setDifficulty);
-  const setCameraMode = useGameStore((state) => state.setCameraMode);
   const undoMove = useGameStore((state) => state.undoMove);
-  const rematch = useGameStore((state) => state.rematch);
-  const skipCinematics = useGameStore((state) => state.skipCinematics);
   const hint = useGameStore((state) => state.hint);
-  const showEmblems = useGameStore((state) => state.showEmblems);
-  const toggleEmblems = useGameStore((state) => state.toggleEmblems);
   const [advice, setAdvice] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(true);
 
   const rows = groupMoves(history);
   const profile = BOT_PROFILES[difficulty];
   const chapter = mode === 'campaign' ? getChapter(mission?.chapterId ?? null) : null;
+  const balance = status.materialBalance;
+  const morale = Math.round(50 + (Math.max(-1000, Math.min(1000, balance)) / 1000) * 50);
 
   return (
-    <aside className="battle-panel">
+    <aside className="battle-panel" aria-label="Crónica de la batalla">
+      <div className="panel-head">
+        <span className="panel-title">Crónica de la batalla</span>
+        <button type="button" className="icon-button" aria-label="Cerrar crónica" onClick={onCollapse}>
+          ✕
+        </button>
+      </div>
+
+      <section className="panel-block">
+        <div className="morale">
+          <span className="morale-label">Moral del ejército</span>
+          <div className="morale-track">
+            <motion.div className="morale-fill" animate={{ width: `${morale}%` }} transition={{ type: 'spring', stiffness: 90, damping: 18 }} />
+            <span className="morale-tick" />
+          </div>
+          <span className="morale-value">
+            {balance > 0 ? '+' : ''}
+            {(balance / 100).toFixed(1)}
+          </span>
+        </div>
+        {battleLog.length > 0 ? (
+          <p className="panel-hint captured-row">
+            {battleLog.slice(-8).map((record) => (
+              <span key={`${record.index}-${record.san}`} className="captured-token" title={`${record.pieceName} toma ${record.capturedPieceName ?? 'una pieza'}`}>
+                {record.capturedPiece
+                  ? PIECE_GLYPHS[record.color === 'w' ? 'b' : 'w'][record.capturedPiece]
+                  : '×'}
+              </span>
+            ))}
+            <span className="captured-count">{battleLog.length} piezas caídas</span>
+          </p>
+        ) : (
+          <p className="panel-hint">Aún no corre sangre sobre el tablero.</p>
+        )}
+      </section>
+
       {chapter ? (
         <section className="panel-block">
           <h3 className="panel-title">Objetivo del capítulo</h3>
           <p className="panel-hint">
             <strong>{chapter.objective.label}</strong> · {chapter.objective.description}
-          </p>
-          <p className="panel-hint">
-            Rival: {BOT_PROFILES[chapter.difficulty].label} · ELO {BOT_PROFILES[chapter.difficulty].rating}
           </p>
         </section>
       ) : (
@@ -87,32 +120,6 @@ export function BattlePanel(): JSX.Element {
         </section>
       )}
 
-      <section className="panel-block">
-        <h3 className="panel-title">Cámara</h3>
-        <div className="segmented">
-          {(Object.keys(CAMERA_LABELS) as CameraMode[]).map((camera) => (
-            <button
-              type="button"
-              key={camera}
-              className={`segment ${camera === cameraMode ? 'is-active' : ''}`}
-              onClick={() => {
-                setCameraMode(camera);
-              }}
-            >
-              {CAMERA_LABELS[camera]}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className={`ghost-button panel-toggle-button ${showEmblems ? 'is-active' : ''}`}
-          onClick={toggleEmblems}
-          aria-pressed={showEmblems}
-        >
-          Emblemas tácticos: {showEmblems ? 'visibles' : 'ocultos'} (E)
-        </button>
-      </section>
-
       <section className="panel-block panel-block-grow">
         <button
           type="button"
@@ -122,12 +129,12 @@ export function BattlePanel(): JSX.Element {
             setHistoryOpen((value) => !value);
           }}
         >
-          <span className="panel-title">Crónica de la batalla</span>
+          <span className="panel-title">Historial SAN</span>
           <span className="panel-toggle-mark">{historyOpen ? '▾' : '▸'}</span>
         </button>
         {historyOpen ? (
           <motion.div className="move-list" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            {rows.length === 0 ? <p className="panel-hint">Aún no corre sangre sobre el tablero.</p> : null}
+            {rows.length === 0 ? <p className="panel-hint">El cronista espera la primera escaramuza.</p> : null}
             {rows.map((row) => (
               <div className="move-row" key={`${row.fullmove}-${row.white?.san ?? row.black?.san ?? ''}`}>
                 <span className="move-number">{row.fullmove}.</span>
@@ -146,14 +153,7 @@ export function BattlePanel(): JSX.Element {
           </motion.p>
         ) : null}
         <div className="panel-actions">
-          <button
-            type="button"
-            className="ghost-button"
-            onClick={() => {
-              undoMove();
-              setAdvice(null);
-            }}
-          >
+          <button type="button" className="ghost-button" onClick={() => undoMove()}>
             Revertir
           </button>
           <button
@@ -167,21 +167,20 @@ export function BattlePanel(): JSX.Element {
           >
             Consejo
           </button>
-          <button type="button" className="ghost-button" disabled={!isResolving} onClick={skipCinematics}>
-            Saltar
-          </button>
           <button
             type="button"
             className="ghost-button is-primary"
             onClick={() => {
               playInterfaceSound();
-              rematch();
-              setAdvice(null);
+              onCollapse();
             }}
           >
-            Repetir batalla
+            Más tablero
           </button>
         </div>
+        <p className="panel-hint panel-footnote">
+          {PIECE_NAMES_ES.p} a {PIECE_NAMES_ES.k}: las seis clases desfilan sobre pedestales de su facción.
+        </p>
       </section>
     </aside>
   );

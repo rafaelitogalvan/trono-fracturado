@@ -4,7 +4,9 @@ import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import { BlendFunction, KernelSize } from 'postprocessing';
 import * as THREE from 'three';
 import { getAmbience } from '../campaign/ambience';
+import { qualityFor } from '../settings/preferences';
 import { useGameStore } from '../store/useGameStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { Atmosphere } from './Atmosphere';
 import { Board3D } from './Board3D';
 import { CameraRig } from './CameraRig';
@@ -19,12 +21,13 @@ export function ArenaScene(): JSX.Element {
   const cameraMode = useGameStore((state) => state.cameraMode);
   const ambience = getAmbience(useGameStore((state) => state.ambience));
   const preset = CAMERA_PRESETS[cameraMode];
+  const quality = qualityFor(useSettingsStore((state) => state.graphics));
 
   return (
     <div className="arena-canvas">
       <Canvas
-        shadows="soft"
-        dpr={[1, 2]}
+        shadows={quality.shadows ? 'soft' : false}
+        dpr={quality.dpr}
         camera={{ position: preset.position, fov: preset.fov, near: 0.1, far: 60 }}
         gl={{
           antialias: true,
@@ -38,19 +41,23 @@ export function ArenaScene(): JSX.Element {
         <fogExp2 attach="fog" args={[INITIAL_FOG, INITIAL_FOG_DENSITY]} />
         <Atmosphere />
         <Board3D />
-        <AmbienceWeather />
+        <AmbienceWeather quality={quality.particles} />
         <CameraRig />
-        <EffectComposer multisampling={4}>
-          <Bloom
-            intensity={0.3}
-            luminanceThreshold={1.15}
-            luminanceSmoothing={0.18}
-            mipmapBlur
-            kernelSize={KernelSize.LARGE}
-            blendFunction={BlendFunction.ADD}
-          />
-          <Vignette offset={0.24} darkness={0.72} eskil={false} />
-        </EffectComposer>
+        {quality.bloom || quality.vignette ? (
+          <EffectComposer multisampling={quality.bloom ? 4 : 0}>
+            {quality.bloom ? (
+              <Bloom
+                intensity={quality.bloomIntensity}
+                luminanceThreshold={1.15}
+                luminanceSmoothing={0.18}
+                mipmapBlur
+                kernelSize={KernelSize.LARGE}
+                blendFunction={BlendFunction.ADD}
+              />
+            ) : null}
+            {quality.vignette ? <Vignette offset={0.24} darkness={0.72} eskil={false} /> : null}
+          </EffectComposer>
+        ) : null}
       </Canvas>
     </div>
   );

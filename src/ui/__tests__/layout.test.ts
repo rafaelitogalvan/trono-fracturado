@@ -44,7 +44,9 @@ describe('interfaz · layout sin recortes', () => {
     const canvas = block('.arena-canvas');
     expect(canvas).toContain('min-width: 0');
     expect(canvas).toContain('min-height: 0');
-    expect(canvas).toContain('min(100cqw, 100cqh)');
+    expect(canvas).toContain('flex: 1 1 auto');
+    expect(canvas).toContain('aspect-ratio: auto');
+    expect(css).toContain('.battle-body.has-panel');
 
     const panel = block('.battle-panel');
     expect(panel).toContain('min-width: 0');
@@ -64,7 +66,7 @@ describe('interfaz · layout sin recortes', () => {
     expect(name).toContain('white-space: nowrap');
   });
 
-  it('deja que el tablero y el panel se repartan el alto disponible', () => {
+  it('deja que el diorama ocupe todo el alto disponible', () => {
     const body = block('.battle-body');
     expect(body).toContain('minmax(0, 1fr)');
     expect(body).toContain('overflow: hidden');
@@ -73,11 +75,16 @@ describe('interfaz · layout sin recortes', () => {
     const stage = block('.board-stage');
     expect(stage).toContain('min-height: 0');
     expect(stage).toContain('overflow: hidden');
+    expect(stage).toContain('flex: 1 1 auto');
 
     const canvas = block('.arena-canvas');
     expect(canvas).toContain('height: 100%');
-    expect(canvas).toContain('aspect-ratio: 1');
-    expect(canvas).toContain('min(100cqw, 100cqh)');
+    expect(canvas).toContain('width: 100%');
+    expect(canvas).toContain('aspect-ratio: auto');
+
+    expect(css).toContain('.last-move-pill');
+    expect(css).toContain('.battle-dock');
+    expect(css).toContain('@media (max-width: 1023px)');
   });
 
   it('permite desplazar el panel sin recortar la crónica', () => {

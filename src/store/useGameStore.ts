@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { scaleCinematicSequence } from '../animation/cinematicPlan';
 import { buildCinematicSequence } from '../animation/events';
 import type { CinematicEvent } from '../animation/events';
 import type { AmbienceId } from '../campaign/ambience';
@@ -22,6 +23,9 @@ import type {
   PromotionSymbol,
 } from '../core/types';
 import { ChessRuleError } from '../core/types';
+import { replaySans } from '../game/autosave';
+import type { SavedGame } from '../game/autosave';
+import { currentCinematic } from './useSettingsStore';
 
 export interface PendingPromotion {
   from: BoardSquare;
@@ -92,6 +96,8 @@ export interface GameStore {
   toggleEmblems: () => void;
   tickClock: (deltaMs: number) => void;
   rematch: () => void;
+  resign: () => void;
+  restoreGame: (save: SavedGame) => void;
 }
 
 export interface NewGameOptions {
@@ -173,7 +179,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   banner: null,
   battleLog: [],
   ambience: 'dawn',
-  showEmblems: false,
+  showEmblems: true,
   mission: null,
   missionOutcome: null,
   clock: createClock('unlimited'),
@@ -211,12 +217,15 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       const engineStatus = session.engine.status();
       const outcome = evaluateMission(state.mission, record, engineStatus);
       const status = withMissionStatus(engineStatus, state.mission, outcome);
-      const events = buildCinematicSequence({
-        record,
-        boardBefore,
-        status,
-        matchOver: status.isGameOver,
-      });
+      const events = scaleCinematicSequence(
+        buildCinematicSequence({
+          record,
+          boardBefore,
+          status,
+          matchOver: status.isGameOver,
+        }),
+        currentCinematic(),
+      );
       const [first, ...rest] = events;
       set({
         ...snapshotOf(session.engine),
@@ -320,6 +329,76 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   rematch: () => {
     get().newGame({ ...session.config });
+  },
+
+  resign: () => {
+    const state = get();
+    if (state.status.isGameOver) return;
+    const winner: PieceColor = state.playerColor === 'w' ? 'b' : 'w';
+    session.generation += 1;
+    set({
+      status: {
+        ...state.status,
+        isGameOver: true,
+        isCheckmate: false,
+        isDraw: false,
+        result: winner === 'w' ? 'white' : 'black',
+        winner,
+        endReason: 'resignation',
+      },
+      eventQueue: [],
+      activeEvent: null,
+      isResolving: false,
+      isThinking: false,
+      clock: { ...state.clock, running: false },
+      banner: 'Has entregado el estandarte',
+    });
+  },
+
+  restoreGame: (save) => {
+    const state = get();
+    session.generation += 1;
+    session.engine = new ChessEngine(save.initialFen);
+    for (const move of replaySans(save.initialFen, save.sans)) {
+      try {
+        session.engine.move({ from: move.from, to: move.to, promotion: move.promotion });
+      } catch {
+        break;
+      }
+    }
+    session.config = {
+      playerColor: save.playerColor,
+      difficulty: save.difficulty,
+      fen: save.initialFen,
+      mode: save.mode,
+      ambience: save.ambience,
+      mission: save.mission,
+      timeControl: save.timeControl,
+    };
+    const status = session.engine.status();
+    set({
+      ...snapshotOf(session.engine),
+      initialFen: save.initialFen,
+      playerColor: save.playerColor,
+      difficulty: save.difficulty,
+      mode: save.mode,
+      ambience: save.ambience,
+      mission: save.mission,
+      missionOutcome: save.mission ? evaluateMission(save.mission, null, status) : null,
+      clock: createClock(save.timeControl),
+      selected: null,
+      legalTargets: [],
+      pendingPromotion: null,
+      eventQueue: [],
+      activeEvent: null,
+      isResolving: false,
+      isThinking: false,
+      banner: 'La crónica continúa donde la dejaste',
+      battleLog: session.engine.history.filter((record) => record.isCapture),
+    });
+    if (session.engine.turn !== state.playerColor && session.engine.turn !== save.playerColor) {
+      void get().requestBotMove();
+    }
   },
 
   setAmbience: (id) => set({ ambience: id }),

@@ -66,6 +66,12 @@ function storeAudio(audio: StoredAudio): void {
   }
 }
 
+interface MusicVoices {
+  bus: GainNode;
+  filter: BiquadFilterNode;
+  oscillators: OscillatorNode[];
+}
+
 export class SoundEngine {
   private ctx: AudioContextLike | null = null;
   private master: GainNode | null = null;
@@ -73,7 +79,13 @@ export class SoundEngine {
   private stored = readStoredAudio();
   private volume = this.stored.volume;
   private muted = this.stored.muted;
+  private musicLevel = 0.4;
+  private music: MusicVoices | null = null;
   private listeners = new Set<(state: AudioState) => void>();
+
+  get musicVolume(): number {
+    return this.musicLevel;
+  }
 
   get state(): AudioState {
     return {
@@ -312,6 +324,65 @@ export class SoundEngine {
     this.notify();
   }
 
+  setMusicVolume(volume: number): void {
+    this.musicLevel = Math.min(1, Math.max(0, volume));
+    this.applyMusicGain();
+  }
+
+  setMuted(muted: boolean): void {
+    if (this.muted === muted) return;
+    this.muted = muted;
+    this.applyGain();
+    this.applyMusicGain();
+    this.persist();
+    this.notify();
+  }
+
+  startMusic(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.master || this.music) return;
+    try {
+      const bus = ctx.createGain();
+      bus.gain.value = 0;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 460;
+      filter.Q.value = 0.6;
+      const oscillators = [110, 164.81, 55].map((frequency, index) => {
+        const oscillator = ctx.createOscillator();
+        oscillator.type = index === 1 ? 'triangle' : 'sine';
+        oscillator.frequency.value = frequency;
+        oscillator.connect(filter);
+        oscillator.start();
+        return oscillator;
+      });
+      filter.connect(bus);
+      bus.connect(this.master);
+      this.music = { bus, filter, oscillators };
+      this.applyMusicGain();
+    } catch {
+      this.music = null;
+    }
+  }
+
+  stopMusic(): void {
+    const voices = this.music;
+    this.music = null;
+    if (!voices) return;
+    try {
+      voices.oscillators.forEach((oscillator) => oscillator.stop());
+    } catch {
+      return;
+    }
+  }
+
+  private applyMusicGain(): void {
+    const voices = this.music;
+    if (!voices || !this.ctx) return;
+    const target = this.muted ? 0 : this.musicLevel * 0.16;
+    voices.bus.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
+  }
+
   toggleMute(): boolean {
     this.muted = !this.muted;
     this.applyGain();
@@ -333,6 +404,7 @@ export class SoundEngine {
 
   dispose(): void {
     this.listeners.clear();
+    this.stopMusic();
     if (this.ctx) {
       const ctx = this.ctx;
       this.ctx = null;

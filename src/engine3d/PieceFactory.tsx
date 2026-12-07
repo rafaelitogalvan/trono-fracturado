@@ -66,6 +66,40 @@ function StauntonBase({ materials, radius = 1, gold = false }: RigProps & { radi
   );
 }
 
+function Pedestal({ materials }: RigProps): JSX.Element {
+  return (
+    <group name={RIG_NODES.base}>
+      <mesh
+        name="pedestal-base"
+        geometry={GEO.cylinder}
+        material={materials.pedestal}
+        position={[0, -PIECE_Y / 2, 0]}
+        scale={[0.7, PIECE_Y, 0.7]}
+        castShadow
+        receiveShadow
+      />
+      <mesh
+        name="pedestal-ring"
+        geometry={GEO.torusThin}
+        material={materials.pedestalRing}
+        position={[0, -PIECE_Y + 0.012, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        scale={[0.7, 0.7, 1]}
+        castShadow
+      />
+      <mesh
+        name="pedestal-lip"
+        geometry={GEO.torusThin}
+        material={materials.pedestalRing}
+        position={[0, -0.014, 0]}
+        rotation={[Math.PI / 2, 0, 0]}
+        scale={[0.67, 0.67, 1]}
+        castShadow
+      />
+    </group>
+  );
+}
+
 function Pawn({ materials }: RigProps): JSX.Element {
   return (
     <group name={RIG_NODES.root}>
@@ -431,7 +465,7 @@ function Emblem({
 }): JSX.Element {
   const texture = useMemo(() => createEmblemTexture(PIECE_GLYPHS[color][type], accent), [color, type, accent]);
   return (
-    <sprite name="piece-emblem" position={[0, height + 0.2, 0]} scale={[0.5, 0.5, 1]}>
+    <sprite name={`emblem-${color}-${type}`} position={[0, height + 0.2, 0]} scale={[0.5, 0.5, 1]}>
       <spriteMaterial map={texture} transparent depthWrite={false} depthTest={false} toneMapped={false} />
     </sprite>
   );
@@ -446,7 +480,9 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
   const probeDone = useProbeDone();
   const [modelFailed, setModelFailed] = useState(false);
   const showModel = (modelStatus === 'present' || (probeDone && modelStatus === 'unknown')) && !modelFailed;
-  const showEmblems = useGameStore((state) => state.showEmblems);
+  const emblemsEnabled = useGameStore((state) => state.showEmblems);
+  const isResolving = useGameStore((state) => state.isResolving);
+  const showEmblems = emblemsEnabled && !ghostId && !isResolving;
   const position = useMemo(
     () => squareToWorld(ghostId ? piece.square : resolveMountSquare(piece.square)),
     [piece.square, ghostId],
@@ -489,6 +525,7 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
       rotation={[0, rotation, 0]}
       scale={scale}
     >
+      {showModel ? <Pedestal materials={materials} /> : null}
       {showModel ? (
         <ModelBoundary onError={handleModelError} fallback={null}>
           <ModelPiece

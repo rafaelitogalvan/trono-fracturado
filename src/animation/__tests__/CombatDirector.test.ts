@@ -107,7 +107,8 @@ describe('CombatDirector · coreografía de captura', () => {
     step(40);
     expect(ghostRegistry.getSnapshot()).toHaveLength(1);
     expect(cameraDirective.active).toBe(true);
-    expect(cameraDirective.shot?.fov).toBeLessThan(40);
+    expect(cameraDirective.shot?.fov).toBeLessThanOrEqual(42);
+    expect(cameraDirective.shot?.target.y ?? 0).toBeLessThan(2);
 
     const ghostSpec = ghostRegistry.getSnapshot()[0];
     const ghost = makeHandle(ghostSpec.square, ghostSpec.color, ghostSpec.type);

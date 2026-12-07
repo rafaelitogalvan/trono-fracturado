@@ -57,7 +57,7 @@ function createSparks(random: () => number): SparkSeed[] {
   return items;
 }
 
-export function Sparks(): JSX.Element {
+export function Sparks({ quality = 1 }: { quality?: number } = {}): JSX.Element {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dutyRef = useRef<{ random: () => number; sparks: SparkSeed[]; dummy: THREE.Object3D } | null>(null);
   const materials = getArenaMaterials();
@@ -66,7 +66,7 @@ export function Sparks(): JSX.Element {
     const random = createRandom();
     dutyRef.current = {
       random,
-      sparks: createSparks(random),
+      sparks: createSparks(random).slice(0, Math.max(24, Math.round(220 * Math.min(1, Math.max(0.15, quality))))),
       dummy: new THREE.Object3D(),
     };
   }

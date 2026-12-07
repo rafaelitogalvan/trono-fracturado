@@ -20,6 +20,8 @@ export interface FactionMaterials {
   rune: THREE.MeshStandardMaterial;
   crystal: THREE.MeshStandardMaterial;
   eye: THREE.MeshBasicMaterial;
+  pedestal: THREE.MeshStandardMaterial;
+  pedestalRing: THREE.MeshStandardMaterial;
 }
 
 const factionCache = new Map<FactionId, FactionMaterials>();
@@ -54,6 +56,8 @@ function buildFaction(faction: FactionId): FactionMaterials {
         roughness: 0.12,
       }),
       eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd98a).multiplyScalar(1.7) }),
+      pedestal: standard('#efe4c8', 0.18, 0.42),
+      pedestalRing: standard('#8a6a35', 0.92, 0.38),
     };
   }
   return {
@@ -80,6 +84,8 @@ function buildFaction(faction: FactionId): FactionMaterials {
       roughness: 0.15,
     }),
     eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5a2b).multiplyScalar(1.9) }),
+    pedestal: standard('#221c26', 0.32, 0.36),
+    pedestalRing: standard('#9c4d2c', 0.88, 0.42),
   };
 }
 
@@ -108,6 +114,7 @@ export interface ArenaMaterials {
   arcaneRing: THREE.MeshBasicMaterial;
   crimsonRing: THREE.MeshBasicMaterial;
   runeFloor: THREE.MeshStandardMaterial;
+  lastMovePlate: THREE.MeshBasicMaterial;
   fog: THREE.Color;
 }
 
@@ -198,6 +205,13 @@ export function getArenaMaterials(): ArenaMaterials {
       emissiveIntensity: 0.35,
       metalness: 0.6,
       roughness: 0.4,
+    }),
+    lastMovePlate: new THREE.MeshBasicMaterial({
+      color: '#ffd98a',
+      transparent: true,
+      opacity: 0.14,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     }),
     fog: new THREE.Color('#08060c'),
   };

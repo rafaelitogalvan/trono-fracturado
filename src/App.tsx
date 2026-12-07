@@ -1,21 +1,32 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { playInterfaceSound, useSoundBridge } from './audio/useSoundBridge';
 import { getChapter } from './campaign/chapters';
 import { FACTIONS } from './campaign/factions';
 import { evaluateMission, missionFromChapter } from './campaign/objectives';
+import { describeSavedGame, loadGame } from './game/autosave';
+import { autosaveNow, useAutosave } from './game/useAutosave';
 import { useCampaignStore } from './store/useCampaignStore';
 import { useGameStore } from './store/useGameStore';
+import { useSettingsStore, applyUiScale, syncAudio } from './store/useSettingsStore';
+import { BattleDock } from './ui/BattleDock';
 import { BattlePanel } from './ui/BattlePanel';
 import { Board2D } from './ui/Board2D';
 import { ChapterSelect } from './ui/ChapterSelect';
 import { CinematicScreen } from './ui/CinematicScreen';
 import { ClassicSetup } from './ui/ClassicSetup';
 import { GameHUD } from './ui/GameHUD';
+import { LastMovePill } from './ui/LastMovePill';
 import { MainMenu } from './ui/MainMenu';
+import { PauseMenu } from './ui/PauseMenu';
 import { PromotionDialog } from './ui/PromotionDialog';
+import { ResultsModal } from './ui/ResultsModal';
+import { ReviewPanel } from './ui/ReviewPanel';
+import { SettingsPanel } from './ui/SettingsPanel';
+import { ThemeSetter } from './ui/ThemeSetter';
 import { useCinematicClock, useClockTicker } from './ui/hooks';
+import { useMediaQuery } from './ui/useMediaQuery';
 
 type Screen = 'menu' | 'chapters' | 'classic' | 'prologue' | 'epilogue' | 'battle';
 type ViewMode = 'diorama' | 'board2d';
@@ -25,33 +36,21 @@ const ArenaScene = lazy(async () => {
   return { default: module.ArenaScene };
 });
 
-function resultHeadline(result: 'ongoing' | 'white' | 'black' | 'draw', playerColor: string): string {
-  if (result === 'draw') return 'Tablas en el campo de batalla';
-  const winner = result === 'white' ? 'w' : 'b';
-  return winner === playerColor ? 'La victoria es tuya' : 'El trono te ha sido arrebatado';
-}
-
-function resultCopy(reason: string): string {
-  switch (reason) {
-    case 'checkmate':
-      return 'El rey ha caído y el estandarte enemigo ondea sobre los escombros.';
-    case 'stalemate':
-      return 'Ningún bando puede moverse: el campo queda en silencio.';
-    case 'timeout':
-      return 'El reloj de guerra se ha agotado antes que el acero.';
-    case 'mission':
-      return 'El objetivo del capítulo se ha cumplido con las reglas de siempre.';
-    default:
-      return 'La partida se cierra sin vencedor bajo las leyes del reino.';
-  }
-}
-
 export default function App(): JSX.Element {
   const [screen, setScreen] = useState<Screen>('menu');
   const [view, setView] = useState<ViewMode>('diorama');
+  const [paused, setPaused] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const narrow = useMediaQuery('(max-width: 1023px)');
+  const [panelOverride, setPanelOverride] = useState<boolean | null>(null);
+  const panelOpen = panelOverride ?? !narrow;
+  const [saveLabel, setSaveLabel] = useState(() => describeSavedGame(loadGame()));
+
   useCinematicClock();
   useClockTicker();
   useSoundBridge();
+  useAutosave();
 
   const cameraMode = useGameStore((state) => state.cameraMode);
   const status = useGameStore((state) => state.status);
@@ -59,22 +58,43 @@ export default function App(): JSX.Element {
   const isThinking = useGameStore((state) => state.isThinking);
   const isResolving = useGameStore((state) => state.isResolving);
   const mode = useGameStore((state) => state.mode);
-  const rematch = useGameStore((state) => state.rematch);
+
+  useEffect(() => {
+    applyUiScale(useSettingsStore.getState().uiScale);
+    syncAudio(useSettingsStore.getState());
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.repeat) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      if (event.key.toLowerCase() === 'e' && screen === 'battle') {
+      const key = event.key.toLowerCase();
+      if (screen === 'battle' && key === 'e') {
         useGameStore.getState().toggleEmblems();
+      }
+      if (screen === 'battle' && event.key === 'Escape') {
+        event.preventDefault();
+        if (settingsOpen) {
+          setSettingsOpen(false);
+          return;
+        }
+        if (reviewing) {
+          setReviewing(false);
+          return;
+        }
+        setPaused((value) => !value);
+      }
+      if (event.key === 'F11') {
+        event.preventDefault();
+        void toggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [screen]);
+  }, [screen, settingsOpen, reviewing]);
 
   const phase = useCampaignStore((state) => state.phase);
   const chapterId = useCampaignStore((state) => state.chapterId);
@@ -107,6 +127,10 @@ export default function App(): JSX.Element {
       mission: missionFromChapter(target),
       timeControl: 'unlimited',
     });
+    autosaveNow();
+    setSaveLabel(describeSavedGame(loadGame()));
+    setPaused(false);
+    setReviewing(false);
     setScreen('prologue');
   };
 
@@ -114,6 +138,27 @@ export default function App(): JSX.Element {
     useCampaignStore.getState().leaveCampaign();
     setScreen('chapters');
   };
+
+  const leaveBattle = useCallback((): void => {
+    setPaused(false);
+    setReviewing(false);
+    autosaveNow();
+    setSaveLabel(describeSavedGame(loadGame()));
+    if (useGameStore.getState().mode === 'campaign') {
+      leaveToChapters();
+      return;
+    }
+    setScreen('menu');
+  }, []);
+
+  const continueBattle = useCallback((): void => {
+    const save = loadGame();
+    if (!save) return;
+    setPaused(false);
+    setReviewing(false);
+    useGameStore.getState().restoreGame(save);
+    setScreen('battle');
+  }, []);
 
   const renderCinematic = (kind: 'prologue' | 'epilogue'): JSX.Element | null => {
     if (!chapter) return null;
@@ -139,6 +184,7 @@ export default function App(): JSX.Element {
 
   return (
     <div className={`app app-${playerFaction.id}`}>
+      <ThemeSetter />
       <div className="app-glow" aria-hidden="true" />
       <AnimatePresence mode="wait">
         {screen === 'menu' ? (
@@ -155,6 +201,14 @@ export default function App(): JSX.Element {
               }}
               onCampaign={() => {
                 setScreen('chapters');
+              }}
+              onContinue={saveLabel === 'Sin batalla guardada' ? undefined : continueBattle}
+              saveLabel={saveLabel}
+              onSettings={() => {
+                setSettingsOpen(true);
+              }}
+              onExit={() => {
+                window.close();
               }}
             />
           </motion.div>
@@ -187,6 +241,10 @@ export default function App(): JSX.Element {
           >
             <ClassicSetup
               onStart={() => {
+                autosaveNow();
+                setSaveLabel(describeSavedGame(loadGame()));
+                setPaused(false);
+                setReviewing(false);
                 setScreen('battle');
               }}
               onBack={() => {
@@ -212,13 +270,22 @@ export default function App(): JSX.Element {
           <motion.div
             key="battle"
             className="battle"
-            initial={{ opacity: 0, scale: 0.985 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.3 }}
           >
-            <GameHUD />
-            <div className="battle-body">
+            <GameHUD
+              onPause={() => {
+                setPaused(true);
+              }}
+              onTogglePanel={() => {
+                setPanelOverride(!panelOpen);
+              }}
+              panelOpen={panelOpen}
+            />
+
+            <div className={`battle-body ${panelOpen ? 'has-panel' : 'is-wide'}`}>
               <div className={`board-stage mode-${cameraMode} ${view === 'diorama' ? 'is-diorama' : ''}`}>
                 {view === 'diorama' ? (
                   <Suspense fallback={<div className="arena-loading">Forjando el diorama…</div>}>
@@ -227,114 +294,103 @@ export default function App(): JSX.Element {
                 ) : (
                   <Board2D />
                 )}
+                <LastMovePill />
                 {isThinking || isResolving ? (
                   <div className="stage-indicator">
                     <span className="spinner" aria-hidden="true" />
-                    {isThinking ? 'El rival calcula…' : 'Combate en curso'}
+                    {isThinking ? 'El rival calcula…' : 'Captura en curso'}
                   </div>
                 ) : null}
               </div>
-              <BattlePanel />
+              {panelOpen ? <BattlePanel onCollapse={() => setPanelOverride(false)} /> : null}
             </div>
-            <PromotionDialog />
-            <AnimatePresence>
-              {status.isGameOver ? (
-                <motion.div
-                  className="modal-backdrop"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <motion.div
-                    className="modal-panel"
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 160, damping: 20 }}
-                  >
-                    <p className="modal-eyebrow">Fin de la batalla</p>
-                    <h2 className="modal-title">{resultHeadline(status.result, playerColor)}</h2>
-                    <p className="modal-copy">{resultCopy(status.endReason)}</p>
-                    {campaign && chapter ? (
-                      <p className="modal-copy">
-                        {chapter.objective.label} · {report ? report.headline : missionSummary()}
-                      </p>
-                    ) : null}
-                    <div className="panel-actions">
-                      {campaign ? (
-                        <>
-                          <button
-                            type="button"
-                            className="ghost-button is-primary"
-                            onClick={() => {
-                              playInterfaceSound();
-                              if (phase === 'epilogue') {
-                                setScreen('epilogue');
-                              }
-                            }}
-                          >
-                            Ver epílogo
-                          </button>
-                          <button
-                            type="button"
-                            className="ghost-button"
-                            onClick={() => {
-                              useCampaignStore.getState().retryChapter();
-                              useCampaignStore.getState().advancePhase();
-                              rematch();
-                            }}
-                          >
-                            Repetir capítulo
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          className="ghost-button is-primary"
-                          onClick={() => {
-                            playInterfaceSound();
-                            rematch();
-                          }}
-                        >
-                          Repetir batalla
-                        </button>
-                      )}
-                      <button type="button" className="ghost-button" onClick={leaveToChaptersOrMenu}>
-                        Volver al campamento
-                      </button>
-                    </div>
-                  </motion.div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-            <button
-              type="button"
-              className="view-toggle"
-              onClick={() => {
+
+            <BattleDock
+              view={view}
+              onToggleView={() => {
                 setView(view === 'diorama' ? 'board2d' : 'diorama');
               }}
-            >
-              {view === 'diorama' ? 'Tablero 2D' : 'Diorama 3D'}
-            </button>
-            <button type="button" className="back-to-menu" onClick={leaveToChaptersOrMenu}>
-              ← Campamento
-            </button>
+              onPause={() => {
+                setPaused(true);
+              }}
+              onLeave={leaveBattle}
+            />
+
+            <PromotionDialog />
+
+            <AnimatePresence>
+              {paused && !status.isGameOver ? (
+                <PauseMenu
+                  key="pause"
+                  onResume={() => {
+                    setPaused(false);
+                  }}
+                  onSettings={() => {
+                    setSettingsOpen(true);
+                  }}
+                  onLeave={leaveBattle}
+                />
+              ) : null}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {status.isGameOver && !reviewing ? (
+                <ResultsModal
+                  key="results"
+                  status={status}
+                  playerColor={playerColor}
+                  history={useGameStore.getState().history}
+                  onReview={() => {
+                    setReviewing(true);
+                  }}
+                  onRematch={() => {
+                    useGameStore.getState().rematch();
+                    setReviewing(false);
+                  }}
+                  onLeave={leaveBattle}
+                >
+                  {campaign && chapter ? (
+                    <p className="modal-copy">
+                      {chapter.objective.label} · {report ? report.headline : 'Objetivo pendiente'}
+                    </p>
+                  ) : null}
+                  {campaign && phase === 'epilogue' ? (
+                    <button
+                      type="button"
+                      className="ghost-button is-primary"
+                      onClick={() => {
+                        playInterfaceSound();
+                        setScreen('epilogue');
+                      }}
+                    >
+                      Ver epílogo
+                    </button>
+                  ) : null}
+                </ResultsModal>
+              ) : null}
+            </AnimatePresence>
+
+            {reviewing ? <ReviewPanel onClose={() => setReviewing(false)} /> : null}
           </motion.div>
         ) : null}
       </AnimatePresence>
+
+      {settingsOpen ? (
+        <SettingsPanel
+          onClose={() => {
+            setSettingsOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
+}
 
-  function missionSummary(): string {
-    const outcome = useGameStore.getState().missionOutcome;
-    return outcome ? outcome.detail : 'Objetivo pendiente';
-  }
 
-  function leaveToChaptersOrMenu(): void {
-    const gameMode = useGameStore.getState().mode;
-    if (gameMode === 'campaign') {
-      leaveToChapters();
-      return;
-    }
-    setScreen('menu');
+function toggleFullscreen(): Promise<void> {
+  if (typeof document === 'undefined') return Promise.resolve();
+  if (document.fullscreenElement) {
+    return document.exitFullscreen().catch(() => undefined);
   }
+  return document.documentElement.requestFullscreen().catch(() => undefined);
 }

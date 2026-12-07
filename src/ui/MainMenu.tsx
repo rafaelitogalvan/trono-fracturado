@@ -11,9 +11,13 @@ import { Crest } from './Crest';
 interface MainMenuProps {
   onClassic: () => void;
   onCampaign: () => void;
+  onContinue?: () => void;
+  onSettings?: () => void;
+  onExit?: () => void;
+  saveLabel?: string;
 }
 
-export function MainMenu({ onClassic, onCampaign }: MainMenuProps): JSX.Element {
+export function MainMenu({ onClassic, onCampaign, onContinue, onSettings, onExit, saveLabel }: MainMenuProps): JSX.Element {
   const difficulty = useGameStore((state) => state.difficulty);
   const playerColor = useGameStore((state) => state.playerColor);
   const progress = useCampaignStore((state) => state.progress);
@@ -95,18 +99,57 @@ export function MainMenu({ onClassic, onCampaign }: MainMenuProps): JSX.Element 
         })}
       </section>
 
-      <motion.button
-        type="button"
-        className="start-button"
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
-        onClick={() => {
-          playInterfaceSound();
-          onClassic();
-        }}
-      >
-        Desenvainar
-      </motion.button>
+      <div className="menu-actions">
+        <motion.button
+          type="button"
+          className="start-button"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          disabled={!onContinue}
+          onClick={() => {
+            playInterfaceSound();
+            onContinue?.();
+          }}
+        >
+          Continuar
+        </motion.button>
+        <motion.button
+          type="button"
+          className="start-button start-button-ghost"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={() => {
+            playInterfaceSound();
+            onClassic();
+          }}
+        >
+          Desenvainar
+        </motion.button>
+      </div>
+
+      <div className="menu-utility">
+        <button
+          type="button"
+          className="ghost-button"
+          onClick={() => {
+            playInterfaceSound();
+            onSettings?.();
+          }}
+        >
+          Ajustes
+        </button>
+        <button
+          type="button"
+          className="ghost-button"
+          onClick={() => {
+            playInterfaceSound();
+            onExit?.();
+          }}
+        >
+          Salir
+        </button>
+        {onContinue ? <span className="menu-save-label">{saveLabel ?? 'Partida guardada'}</span> : null}
+      </div>
 
       <p className="menu-footer">
         Reglas FIDE completas · motor determinista · IA con poda alfa-beta · audio sintetizado en tiempo real

@@ -237,9 +237,10 @@ export function Weather({ kind, color }: FieldProps): JSX.Element | null {
   return null;
 }
 
-export function AmbienceWeather(): JSX.Element | null {
+export function AmbienceWeather({ quality = 1 }: { quality?: number } = {}): JSX.Element | null {
   const ambienceId = useGameStore((state) => state.ambience);
   const ambience = getAmbience(ambienceId);
   if (ambience.weather === 'none') return null;
+  if (quality <= 0.1) return null;
   return <Weather kind={ambience.weather} color={ambience.weatherColor} />;
 }

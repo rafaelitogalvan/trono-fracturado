@@ -45,7 +45,8 @@ describe('engine3d · cargador de modelos .glb', () => {
     expect(tinted.color.getHex()).toBe(FACTION_TINT.b.color.getHex());
     expect(tinted.emissive.getHex()).toBe(FACTION_TINT.b.emissive.getHex());
     expect(tinted.emissiveIntensity).toBeCloseTo(FACTION_TINT.b.emissiveIntensity, 5);
-    expect(tinted.metalness).toBeCloseTo(FACTION_TINT.b.metalness, 5);
+    expect(tinted.metalness).toBe(original.metalness);
+    expect(tinted.roughness).toBe(original.roughness);
     expect(original.color.getHex()).toBe(0xffffff);
     expect(original.emissiveIntensity).toBe(1);
   });
@@ -69,7 +70,7 @@ describe('engine3d · cargador de modelos .glb', () => {
     const array = multi.material as THREE.Material[];
     expect(Array.isArray(array)).toBe(true);
     expect(array).toHaveLength(2);
-    expect((array[0] as THREE.MeshStandardMaterial).roughness).toBeCloseTo(FACTION_TINT.w.roughness, 5);
+    expect((array[0] as THREE.MeshStandardMaterial).emissive.getHex()).toBe(FACTION_TINT.w.emissive.getHex());
   });
 
   it('normaliza la altura del modelo y lo asienta sobre la losa', () => {

@@ -3,7 +3,7 @@
 Ajedrez táctico con estética de fantasía medieval oscura. Motor de reglas FIDE determinista, IA con
 minimax y poda alfa-beta, y un diorama 3D procedural con piezas articuladas.
 
-**Estado: Fases 1 a 5 completadas.**
+**Estado: Fases 1 a 5 completadas y pantalla de batalla rediseñada.**
 
 - **Fase 1** — reglas FIDE, IA, store con cola cinemática, interfaz jugable.
 - **Fase 2** — escena 3D con iluminación física, post-procesado, tablero diorama con texturas
@@ -39,7 +39,7 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # typecheck (tsc -b) + build de producción
 npm run preview    # sirve el build
-npm test           # suite completa (239 pruebas)
+npm test           # suite completa (306 pruebas)
 npm run lint       # oxlint
 ```
 
@@ -64,7 +64,10 @@ src/
 │   ├── CombatStage.tsx   # Monta el director y el pool de efectos, corre su useFrame
 │   ├── CombatGhosts.tsx  # Pieza derrotada que cae y se desintegra
 │   ├── boardLayout.ts    # Casilla → coordenada del mundo (módulo hoja, sin three)
-│   ├── PieceFactory.tsx  # Seis piezas articuladas por facción
+│   ├── boardLabels.ts    # Coordenadas diegéticas a–h / 1–8 orientadas por bando
+│   ├── Coordinates.tsx   # Etiquetas planas sobre el marco del tablero
+│   ├── ModelPiece.tsx    # Carga híbrida de `.glb` con clon, escala y clips
+│   ├── PieceFactory.tsx  # Piezas articuladas por facción, pedestal y emblema
 │   ├── rig.ts            # Nombres de nodos del rig (contrato para la Fase 3)
 │   ├── geometry.ts       # Catálogo de geometrías compartidas y layout del tablero
 │   ├── materials.ts      # Paletas por facción y materiales de arena (cacheados)
@@ -81,6 +84,8 @@ src/
 │   ├── easing.ts         # Curvas de interpolación puras
 │   ├── mountResolver.ts  # Corrige el punto de montaje de la pieza al iniciar la animación
 │   ├── directorStatus.ts # Flag ligero para que la UI 2D ceda el reloj al director
+│   ├── duelCamera.ts     # Punto medio, distancia y perpendicular del duelo
+│   ├── cinematicPlan.ts  # Reescala la cola según la intensidad elegida
 │   └── effects/EffectsPool.ts # Escombros, proyectiles, ondas, estelas y destellos
 ├── campaign/           # Datos puros: personajes, capítulos, ambientes, recompensas
 │   ├── factions.ts      # Identidad y paletas de la Orden del Alba y la Legión de Ceniza
@@ -96,15 +101,29 @@ src/
 │   ├── SoundEngine.ts   # Web Audio API: piedra, acero FM, arcano, asedio, cuerno, fanfarria
 │   ├── cues.ts          # Mapa puro de MoveRecord/GameStatus → efectos
 │   └── useSoundBridge.ts# Puente entre el store y el motor de audio
+├── settings/
+│   └── preferences.ts    # Preferencias tipadas, saneado, presets gráficos y cinemáticos
+├── game/
+│   ├── autosave.ts       # Autoguardado en localStorage y replay de la crónica
+│   ├── useAutosave.ts    # Suscripción al store que guarda/limpia la partida
+│   └── review.ts         # Fotogramas de revisión y etiquetas algebraicas
 ├── store/
 │   ├── useGameStore.ts   # Zustand: espejo del tablero + cola cinemática + reloj + misión
+│   ├── useSettingsStore.ts # Zustand: volúmenes, escala, presets; persiste y sincroniza audio
 │   └── useCampaignStore.ts # Zustand: progreso, capítulo activo, fase y recompensas
-└── ui/                   # React: menú, HUD, tablero 2D, panel, campaña y cinemáticas
+└── ui/                   # React: menú, HUD compacto, barra inferior, paneles, campaña
+    ├── GameHUD.tsx       # Barra superior con bandos, relojes e indicador de estado
+    ├── BattleDock.tsx    # Cámaras, vista 2D, emblemas, pausa y salto de cinemática
+    ├── BattlePanel.tsx   # Panel plegable: capturas, moral, objetivo y crónica SAN
+    ├── LastMovePill.tsx  # Última jugada siempre visible
+    ├── hudStatus.ts      # Funciones puras de estado del HUD y resumen de batalla
+    ├── SettingsPanel.tsx / PauseMenu.tsx / ResultsModal.tsx / ReviewPanel.tsx
+    └── ThemeSetter.tsx   # Escala de interfaz y preset gráfico en el documento
 ```
 
-Regla de dependencia: `ui | engine3d | audio → store → animation/campaign/core`. Ningún archivo de
-`core/` importa React ni Three.js; `campaign/` son datos planos y funciones puras sin React, sin Three y
-sin tocar el store.
+Regla de dependencia: `ui | engine3d | audio | settings | game → store → animation/campaign/core`.
+Ningún archivo de `core/` importa React ni Three.js; `campaign/`, `settings/` y `game/` son funciones puras
+y datos planos, sin React, sin Three y sin tocar el store.
 
 ## Separación de responsabilidades
 
@@ -125,6 +144,12 @@ sin tocar el store.
    store aplica ese veredicto.
 7. **`audio/`** nunca habla con Three ni con React Three Fiber: escucha el store y sintetiza. El juego
    funciona igual con el audio silenciado o sin `AudioContext`.
+8. **`ui/hudStatus.ts`** deriva el texto del HUD, la etiqueta SAN de la última jugada, la acción
+   contextual de la barra inferior y el resumen de resultados como funciones puras: los componentes solo
+   pintan lo que devuelven, así que el estado del turno y del combate se puede probar sin DOM.
+9. **`settings/preferences.ts`** y **`game/`** no conocen componentes: sanean lo que llega de
+   `localStorage`, deciden presets y reconstruyen posiciones. `useSettingsStore` y `useAutosave` son los
+   únicos que hablan con el navegador.
 
 ## Motor de la IA
 
@@ -158,18 +183,18 @@ con `EffectComposer`: `Bloom` contenido (`intensity={0.3}`, `luminanceThreshold=
 
 **Layout sin recortes**: la pantalla de batalla está fijada al viewport con `width: 100%` +
 `max-width: 100vw`, alto `100dvh`, `box-sizing: border-box` y `overflow: hidden`, con relleno
-`env(safe-area-inset-*)` (listo para empaquetar en Android) y grid de
-`grid-template-rows: auto minmax(0, 1fr)`. Se usa `100%` y no `100dvw` porque las unidades de viewport
-incluyen la barra de desplazamiento y empujaban el panel derecho fuera de pantalla en pantallas de 1280 y
-1366 px. `html`, `body` y `#root` llevan `overflow-x: hidden` y `max-width: 100%`. El cuerpo usa
-`minmax(0, 1fr) clamp(270px, 23vw, 360px)`; `.battle-body`, `.board-stage`, `.arena-canvas` y
-`.battle-panel` declaran `min-width: 0` / `min-height: 0` y el escenario es un contenedor de consulta
-(`container-type: size`), así que el lienzo 3D se dimensiona con `min(100cqw, 100cqh)`: siempre cuadrado,
-siempre dentro del hueco, sin desbordar ni deformarse. El panel derecho desplaza su contenido en lugar de
-recortarlo. El encabezado acota el nombre del comandante con `overflow: hidden` y elipsis, así que
-**LEGIÓN DE CENIZA** nunca desborda. Hay puntos de ruptura a 1024 px, 720 px y 700 px de alto: el HUD pasa
-a dos columnas con el objetivo a lo ancho, el panel se limita a 30-34 `dvh` y el tablero conserva su
-relación 1:1 dentro del alto disponible.
+`env(safe-area-inset-*)` (listo para empaquetar en Android) y grid de tres filas
+(`auto minmax(0, 1fr) auto`): barra superior, diorama, barra inferior. Se usa `100%` y no `100dvw` porque
+las unidades de viewport incluyen la barra de desplazamiento y empujaban el panel derecho fuera de pantalla
+en pantallas de 1280 y 1366 px. `html`, `body` y `#root` llevan `overflow-x: hidden` y `max-width: 100%`.
+El cuerpo usa una sola columna (`minmax(0, 1fr)`) y solo abre la segunda columna con
+`clamp(248px, 22vw, 320px)` cuando el panel lateral está desplegado (`.battle-body.has-panel`).
+`.battle-body`, `.board-stage` y `.arena-canvas` declaran `flex: 1 1 auto` con `min-width: 0` /
+`min-height: 0` y sin `aspect-ratio`, así que el lienzo 3D ocupa todo el hueco disponible en lugar de
+encogerse en una caja cuadrada de 230 px; en pantallas de 886 px el diorama gana el ancho completo porque
+la crónica arranca colapsada. El encabezado acota el nombre del comandante con `overflow: hidden` y
+elipsis, así que **LEGIÓN DE CENIZA** nunca desborda. Hay puntos de ruptura a 1024 px, 720 px y 700 px de
+alto: bajo 1024 px el panel lateral nace colapsado y se abre como cajón sobre el tablero.
 
 **Tablero** (`Board3D.tsx`): 64 losas `RoundedBoxGeometry` con bisel, mármol envejecido con vetas doradas
 y obsidiana con runas grabadas. Las texturas se dibujan en `CanvasTexture` en tiempo de ejecución con un
@@ -239,23 +264,82 @@ un error que devuelve la pieza a su escultura en lugar de dejarla invisible. Est
 | Escala de respaldo | 0.0135 si la caja de geometría es degenerada |
 | Frente del rig | `+Z` verificado con los huesos `LeftToeBase`/`Toe_End` de los tres Mixamo |
 | Orientación | `pieceYaw()` gira cada facción 180° para mirar al centro del tablero |
-| Tinte Orden del Alba | `#fff6e2`, emisivo dorado 0.16, metalness 0.58 |
-| Tinte Legión de Ceniza | `#b3a2ae`, emisivo carmesí 0.22, metalness 0.50 |
+| Tinte Orden del Alba | `#fff3dd` con emisivo propio a 0.07 (sin tocar metalness ni rugosidad) |
+| Tinte Legión de Ceniza | `#ded4dc` con emisivo propio a 0.12 (sin tocar metalness ni rugosidad) |
 
-El tinte multiplica el color del material clonado y conserva sus texturas PBR. `ModelBoundary` captura
-cualquier error de carga y devuelve la pieza a su versión esculpida, y el `Suspense` interno muestra la
-escultura mientras llegan los bytes, de modo que la escena nunca se queda en blanco.
+El tinte multiplica el color del material clonado y conserva sus texturas PBR: al no sobrescribir
+`metalness`/`roughness`, los modelos `.glb` mantienen su aspecto nativo en lugar de quedar oscurecidos.
+`ModelBoundary` captura cualquier error de carga y devuelve la pieza a su versión esculpida, y el
+`Suspense` interno muestra la escultura mientras llegan los bytes, de modo que la escena nunca se queda en
+blanco.
 
-**Emblemas tácticos**: con la tecla `E` o el botón del panel se dibuja sobre cada pieza un sprite con su
-glifo (♟♞♝♜♛♚) generado por `CanvasTexture`, útil en vista cenital.
+**Pedestales de facción**: cada modelo se apoya en un pedestal circular biselado en `y = 0`
+(`pedestal-base`, `pedestal-ring`, `pedestal-lip`). La Orden del Alba usa marfil pulido con aro exterior de
+bronce envejecido (`#efe4c8` / `#8a6a35`) y la Legión de Ceniza obsidiana con aro de cobre rojizo
+(`#221c26` / `#9c4d2c`), de modo que el bando se lee desde cualquier ángulo incluso en cenital. El pedestal
+solo se dibuja cuando la pieza muestra un modelo (`.glb` o escultura).
+
+**Emblemas tácticos**: visibles **por defecto** (`showEmblems: true`) durante el turno activo y ocultos
+automáticamente mientras hay una cinemática (`isResolving`). Cada pieza lleva un sprite `emblem-<color>-<tipo>`
+con su glifo (♟♞♝♜♛♚) generado por `CanvasTexture`; la tecla `E` o el botón `Emblemas` de la barra
+inferior los conmutan.
 
 **Facciones**: Orden del Alba (acero pulido, oro, marfil, capa azul) frente a Legión de Ceniza (acero
 negro, bronce envejecido, carmesí emisivo).
 
 **Rendimiento**: un catálogo único de geometrías (`GEO`) y materiales cacheados por facción se comparten
 entre las 32 piezas; las partículas van instanciadas; el chunk de la escena se carga con `React.lazy`, de
-modo que el bundle inicial es de 161 kB gzip y el motor 3D (329 kB gzip, con el cargador de `.glb`) solo
-se descarga al entrar en batalla.
+modo que el bundle inicial es de 167 kB gzip y el motor 3D (331 kB gzip, con el cargador de `.glb`) solo
+se descarga al entrar en batalla. Los tres presets gráficos (`Bajo` / `Medio` / `Alto`) apagan sombras,
+Bloom, viñeta y parte de las brasas en equipos modestos.
+
+## Pantalla de batalla campal
+
+Tres franjas sobre `100dvw × 100dvh` con `overflow: hidden`: barra superior compacta, diorama a todo el
+hueco y barra inferior de controles. Nada compite con el tablero.
+
+**Barra superior** (`ui/GameHUD.tsx`): estandarte, emblema y reloj de cada bando en los extremos, centro
+con el indicador de estado. El texto lo decide una función pura (`ui/hudStatus.ts`): `Turno de la Orden
+del Alba` / `Turno de la Legión de Ceniza`, `¡Jaque al rey!`, `El rival medita su jugada…`, y mientras
+`isResolving` es verdadero se queda en `Captura en curso` / `Combate en curso` con el color del bando
+atacante; el encabezado solo cambia cuando la cinemática termina y el tablero vuelve a aceptar jugadas.
+La píldora `ui/LastMovePill.tsx` muestra siempre la última jugada en SAN (`7... gxh5`), con la pieza
+derribada cuando la hubo, y se atenúa durante el combate.
+
+**Panel lateral derecho** (`ui/BattlePanel.tsx`): piezas capturadas y ventaja material, moral del
+ejército, objetivo del capítulo y crónica SAN en acordeón. Es plegable con el botón `☰` del HUD y nace
+colapsado bajo 1024 px, donde se abre como cajón sobre el tablero en lugar de robarle ancho. Un test lee
+`src/index.css` para verificar el ancho completo del diorama, el `aspect-ratio: auto` y la variante
+`.has-panel`.
+
+**Barra inferior** (`ui/BattleDock.tsx`): cámaras `Táctica 45°`, `Cenital` y `Libre`, alternancia
+`Vista 2D` / `Diorama 3D`, `Emblemas`, `Pausa` (`Esc`) y, únicamente durante una captura, `Saltar
+cinemática`. La acción contextual la resuelve `dockAction(isResolving)` en `ui/hudStatus.ts`, así que la
+barra nunca enseña dos acciones contradictorias ni deja el tablero bloqueado sin salida.
+
+**Coordenadas diegéticas** (`engine3d/boardLabels.ts` + `Coordinates.tsx`): 32 etiquetas planas sobre el
+marco, `a–h` en los bordes cercano y lejano, `1–8` en los laterales, giradas 180° cuando el jugador lleva
+la Legión de Ceniza.
+
+**Ajustes persistentes** (`settings/preferences.ts` + `store/useSettingsStore.ts`): volumen separado de
+música y efectos, silencio, escala de interfaz (0.85–1.25 vía `--ui-scale`) e intensidad cinemática
+`Completa` / `Breve` / `Desactivada`. Todo se sanea al cargar y se guarda en `localStorage`.
+
+| Preset | Sombras | Bloom | Brasas | DPR |
+| --- | --- | --- | --- | --- |
+| `Bajo` | no | no | 35 % | [1, 1] |
+| `Medio` | 1024² | 0.22 | 70 % | [1, 1.6] |
+| `Alto` | 2048² | 0.30 | 100 % | [1, 2] |
+
+La detección de móvil (`pointer: coarse` o ancho ≤ 820 px) arranca en `Bajo`; el escritorio arranca en
+`Alto` con cinemática `Completa`. Los presets los consumen `ArenaScene` (sombras, DPR, `EffectComposer`),
+`Sparks` y `Weather` (densidad de partículas).
+
+**Persistencia y resultados**: `game/autosave.ts` guarda la partida en cada jugada (posición, crónica,
+bando, dificultad, ambiente, misión y reloj) y `Continuar` la restaura rejugando los SAN sobre
+`chess.js`; se borra al terminar. `ui/ResultsModal.tsx` anuncia la causa exacta (`endReasonLabel`),
+turnos, capturas y jaques; `Revisar jugadas` abre `ui/ReviewPanel.tsx`, que reconstruye un fotograma por
+posición con `game/review.ts` y permite recorrerlos en un tablero 2D.
 
 ## Sistema de combate (Fase 3)
 
@@ -276,6 +360,17 @@ El defensor no se limita a girar sobre sí mismo: el atacante se detiene a entre
 rival (nunca lo atraviesa), el defensor lo encara, el choque de armas emite escombros brillantes y una
 estela en el punto exacto de contacto, y tras el impacto retrocede, cae de espaldas y se disuelve. Si los
 modelos son `.glb`, se disparan los clips `attack` al ejecutar y `hit`/`death` al impactar y caer.
+
+**Encuadre del duelo** (`animation/duelCamera.ts`): la cámara no persigue el destino de la captura, sino el
+punto medio entre atacante y defensor, a `max(3.6, separación × 1.45)` unidades y desplazada en
+perpendicular al eje del duelo, con `fov` 40 y altura 0.98. Así una captura diagonal o de torre a torre
+mantiene a los dos combatientes completos en cuadro. `bothInFrame` mide cada pieza contra el eje óptico y
+está cubierto para separaciones de 0,6 a 7 unidades y lienzos de 0.75 a 1.6 de aspecto.
+
+**Intensidad cinemática** (`animation/cinematicPlan.ts`): el ajuste `Completa` / `Breve` / `Desactivada`
+reescala la secuencia antes de encolarla (factor 1 / 0.45 / 0.12) manteniendo los actos coherentes
+(`focus < execution < impact < duration`) y con suelos de 140 ms por evento y 24 ms de hit-stop, de modo
+que un intercambio rápido se lee aunque la cinemática esté casi apagada.
 
 Coreografías por clase: `cleave` (peón y rey: carga, tajo y estela), `lanceCharge` (caballo:
 embestida con lanza baja), `arcaneBolt` (alfil: canaliza y dispara un proyectil emisivo), `siegeShot`
@@ -374,7 +469,7 @@ lista de efectos según clase de atacante, jaque, mate o enroque. Si el navegado
 
 ```
 npm run build   # tsc -b estricto + build de Vite
-npm test        # 239 pruebas
+npm test        # 306 pruebas
 npx oxlint      # 0 errores, 0 avisos
 ```
 
@@ -418,13 +513,13 @@ npx oxlint      # 0 errores, 0 avisos
 - 12 pruebas de audio: motor sin `AudioContext`, construcción de nodos por efecto, reanudación en la
   primera interacción, acotado y notificación de volumen, silencio y liberación; más el mapa de
   eventos (piedra, captura por clase, jaque, mate, coronación, enroque y desenlace).
-- 7 pruebas del layout: anclaje al viewport con `position: fixed`, insets seguros y grid
-  `minmax(0, 1fr)` en filas y columnas; ausencia de desbordamiento horizontal (`max-width: 100vw`,
-  `box-sizing`, `min-width: 0` en escenario, lienzo y panel); panel con scroll propio, HUD en dos columnas,
-  puntos de ruptura y elipsis del nombre del comandante.
+- 6 pruebas del layout: anclaje al viewport con `position: fixed`, insets seguros y grid
+  `minmax(0, 1fr)` de tres filas; ausencia de desbordamiento horizontal (`max-width: 100vw`, `box-sizing`,
+  `min-width: 0` en escenario y lienzo); diorama con `flex: 1 1 auto` y `aspect-ratio: auto`, variante
+  `.has-panel`, píldora de la última jugada, barra inferior y puntos de ruptura.
 - 15 pruebas de escena del diorama: además de las anteriores, muro frontal rebajado por debajo de las
-  losas, ausencia de almenas frontales, cero aros `Torus`/`Ring` en las 32 piezas, seis alturas distintas
-  y emblemas solo al activarlos.
+  losas, ausencia de almenas frontales, cero aros `Torus`/`Ring` en las 32 piezas, seis alturas distintas,
+  pedestal de facción y emblemas visibles por defecto y ocultos durante la cinemática.
 - 5 pruebas del duelo cuerpo a cuerpo: distancia de guardia, giro del defensor, caída sobre el tablero,
   clips `attack`/`hit`/`death` y chispas en el contacto.
 - 9 pruebas del registro de modelos: rutas por clase, resolución de clips por alias, animaciones ausentes,
@@ -444,6 +539,27 @@ npx oxlint      # 0 errores, 0 avisos
   1,05–1,6 y que la altura en el mundo cae en 0,55–1,45; además comprueban los cuatro clips de cada archivo.
 - 5 pruebas de escena de ambientación: paleta de luces por capítulo, interpolación de niebla y fondo,
   conmutación de clima con su número de instancias, ausencia de partículas y animación de la lluvia.
+- 6 pruebas de preferencias: valores por defecto y arranque en `Bajo` para móvil, saneado de rangos
+  (volúmenes 0–1, escala 0.85–1.25, presets inválidos), ida y vuelta con `localStorage`, archivo ilegible,
+  traducción de cada preset a su calidad real y orden de las intensidades cinemáticas.
+- 10 pruebas del autoguardado: rechazo de registros sin FEN, relleno de campos ausentes, descarte de
+  jugadas y ajustes corruptos, misión solo en campaña, guardar/cargar/borrar, archivo ilegible,
+  reconstrucción de la crónica, coronación al reproducir y resumen del menú.
+- 8 pruebas de la revisión: lectura del FEN en 32 piezas, jugadas ausentes, número de jugada, un fotograma
+  por posición, capturas, corte en la jugada ilegal y etiqueta algebraica (`1. e4` / `1... e5`).
+- 6 pruebas del plan cinemático: secuencia intacta en `Completa`, orden y acortado en `Breve`/`Desactivada`,
+  coherencia de los actos del duelo, suelos de 140 ms y 24 ms de hit-stop y suma de duraciones.
+- 10 pruebas del encuadre de duelo: objetivo en el punto medio, distancia mínima y proporcional
+  (`max(3.6, sep × 1.45)`), perpendicularidad al eje, cobertura de ambos combatientes de 0,6 a 7 unidades
+  y en lienzos de 0.75 a 1.6 de aspecto, detección de fuera de cuadro y duelo degenerado.
+- 11 pruebas del indicador de turno: turno del jugador, bando atacante retenido durante la captura,
+  cambio al terminar la cinemática, `Combate en curso` en un desplazamiento, jaque, rival pensando,
+  desenlace por encima de la animación, actor de cada evento, píldora SAN y resumen de resultados.
+- 6 pruebas de coordenadas diegéticas: 32 etiquetas sin duplicados, bordes cercano/lejano, orientación
+  por bando, filas laterales y altura sobre el plano del tablero.
+- 10 pruebas de render (SSR) de los paneles nuevos: píldora, barra inferior y su acción contextual,
+  ajustes con volúmenes/escala/presets, pausa, resultados (victoria, derrota, tablas) y revisión con las
+  64 casillas.
 
 ## Hoja de ruta
 
@@ -461,8 +577,13 @@ npx oxlint      # 0 errores, 0 avisos
 - **Reestructuración visual (hecha):** layout `dvw`/`dvh` sin recortes, muro frontal rebajado, Bloom a
   0.3/1.15, piezas esculpidas con siluetas legibles en cenital y duelo cuerpo a cuerpo con choque de armas
   y caída.
-- **Modelos reales (hecha):** `ModelPiece.tsx` carga los `.glb` de `public/models/` con `SkeletonUtils`,
-  normaliza la altura, tiñe por facción, respeta la orientación hacia el centro y sincroniza
-  `idle`/`walk`/`attack`/`death` con el director de combate; torre, caballo y dama conservan la escultura.
-- **Pendiente sugerido:** empaquetado con Capacitor para Android y compresión de los `.glb`
-  (`gltf-transform`/Draco) para reducir los 18,5 MB actuales del ejército animado.
+- **Modelos reales (hecha):** `ModelPiece.tsx` carga los seis `.glb` de `public/models/` con
+  `SkeletonUtils`, normaliza la altura, tiñe por facción sin tocar las texturas PBR, respeta la orientación
+  hacia el centro y sincroniza `idle`/`walk`/`attack`/`death` con el director de combate.
+- **Rediseño de batalla campal (hecha):** HUD compacto con indicador sincronizado, diorama a todo el
+  hueco, panel lateral plegable, barra inferior con cámaras/vista 2D/pausa/salto de cinemática, pedestales
+  de facción, emblemas por defecto, coordenadas diegéticas, cámara de duelo al punto medio, intensidad
+  cinemática, ajustes persistentes con presets gráficos, autoguardado, pantalla de resultados y revisión
+  de jugadas.
+- **Pendiente sugerido:** empaquetado con Capacitor para Android (y Electron para escritorio) y compresión
+  de los `.glb` (`gltf-transform`/Draco) para reducir los 18,5 MB actuales del ejército animado.

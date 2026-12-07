@@ -14,6 +14,7 @@ export function useSoundBridge(): void {
   useEffect(() => {
     const unlock = (): void => {
       soundEngine.arm();
+      soundEngine.startMusic();
     };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);

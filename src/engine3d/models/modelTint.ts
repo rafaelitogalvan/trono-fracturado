@@ -16,24 +16,18 @@ export interface FactionTint {
   color: THREE.Color;
   emissive: THREE.Color;
   emissiveIntensity: number;
-  metalness: number;
-  roughness: number;
 }
 
 export const FACTION_TINT: Record<PieceColor, FactionTint> = {
   w: {
-    color: new THREE.Color('#fff6e2'),
+    color: new THREE.Color('#fff3dd'),
     emissive: new THREE.Color('#8a6a2a'),
-    emissiveIntensity: 0.16,
-    metalness: 0.58,
-    roughness: 0.4,
+    emissiveIntensity: 0.07,
   },
   b: {
-    color: new THREE.Color('#b3a2ae'),
+    color: new THREE.Color('#ded4dc'),
     emissive: new THREE.Color('#5c1712'),
-    emissiveIntensity: 0.22,
-    metalness: 0.5,
-    roughness: 0.48,
+    emissiveIntensity: 0.12,
   },
 };
 
@@ -54,8 +48,6 @@ export function tintMaterial(material: THREE.Material, color: PieceColor): THREE
   clone.color.multiply(tint.color);
   clone.emissive = tint.emissive.clone();
   clone.emissiveIntensity = tint.emissiveIntensity;
-  clone.metalness = tint.metalness;
-  clone.roughness = tint.roughness;
   clone.needsUpdate = true;
   return clone;
 }

@@ -255,19 +255,24 @@ describe('engine3d · siluetas esculpidas sin anillos emisivos', () => {
     await renderer.unmount();
   });
 
-  it('muestra emblemas flotantes sólo cuando se activan', async () => {
-    const plain = await mountBoard();
-    expect(plain.scene.findAll((node) => node.props.name === 'piece-emblem')).toHaveLength(0);
-    await plain.unmount();
-
-    useGameStore.setState({ showEmblems: true });
+  it('muestra los emblemas de clase por defecto y los oculta durante el combate', async () => {
+    useGameStore.setState({ showEmblems: true, isResolving: false });
     const renderer = await mountBoard();
-    const emblems = renderer.scene.findAll((node) => node.props.name === 'piece-emblem');
+    const emblems = renderer.scene.findAll(
+      (node) => typeof node.props.name === 'string' && node.props.name.startsWith('emblem-'),
+    );
     expect(emblems).toHaveLength(32);
     const sprite = emblems[0];
     const position = sprite.props.position as [number, number, number];
     expect(position[1]).toBeGreaterThan(0.8);
     await renderer.unmount();
-    useGameStore.setState({ showEmblems: false });
+
+    useGameStore.setState({ isResolving: true });
+    const busy = await mountBoard();
+    expect(
+      busy.scene.findAll((node) => typeof node.props.name === 'string' && node.props.name.startsWith('emblem-')),
+    ).toHaveLength(0);
+    await busy.unmount();
+    useGameStore.setState({ isResolving: false, showEmblems: true });
   });
 });

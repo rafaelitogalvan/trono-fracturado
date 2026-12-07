@@ -4,6 +4,7 @@ import { PIECE_Y, squareToWorld } from '../engine3d/boardLayout';
 import { RIG_NODES } from '../engine3d/rig';
 import { useGameStore } from '../store/useGameStore';
 import { cameraDirective } from './cameraDirective';
+import { duelFraming } from './duelCamera';
 import { directorState } from './directorStatus';
 import type { CameraShot } from './cameraDirective';
 import { easeInCubic, easeInOutCubic, easeOutCubic, clamp01, segment, smoothstep } from './easing';
@@ -18,7 +19,6 @@ import type {
   TraverseEvent,
 } from './events';
 
-const UP = new THREE.Vector3(0, 1, 0);
 
 function shortestAngle(from: number, to: number): number {
   const delta = (((to - from + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -357,19 +357,15 @@ export class CombatDirector {
   }
 
   private frameDuel(run: RunningEvent, event: DuelEvent): void {
-    const { direction } = this.duelAxis(event);
-    const contact = this.contactPoint(event);
-    const side = new THREE.Vector3().crossVectors(direction, UP);
-    if (side.lengthSq() < 0.0001) side.set(1, 0, 0);
-    side.normalize();
-
-    const position = contact
-      .clone()
-      .addScaledVector(side, 2.3)
-      .addScaledVector(direction, -1.4)
-      .add(new THREE.Vector3(0, 0.58, 0));
-
-    run.shot = { position, target: contact.clone().setY(0.5), fov: 33, damping: 4.4 };
+    const attacker = worldOf(event.attacker.square);
+    const defender = worldOf(event.defenderSquare);
+    const framing = duelFraming(attacker, defender);
+    run.shot = {
+      position: framing.position,
+      target: framing.target,
+      fov: framing.fov,
+      damping: framing.damping,
+    };
     cameraDirective.setShot(run.shot);
   }
 

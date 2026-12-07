@@ -90,7 +90,15 @@ export function RunicIndicators(): JSX.Element {
         if (indicator.kind === 'last') {
           return (
             <group key={indicator.key} position={[x, y - 0.004, z]} userData={{ kind: 'last', phase: 0 }}>
+              <mesh
+                name="last-move-plate"
+                geometry={GEO.box}
+                material={materials.lastMovePlate}
+                position={[0, -0.014, 0]}
+                scale={[0.9, 0.004, 0.9]}
+              />
               <mesh geometry={GEO.ring} material={materials.goldRing} rotation={[-Math.PI / 2, 0, 0]} />
+              <mesh geometry={GEO.arc} material={materials.goldRing} rotation={[-Math.PI / 2, 0, 0]} scale={1.06} />
             </group>
           );
         }
