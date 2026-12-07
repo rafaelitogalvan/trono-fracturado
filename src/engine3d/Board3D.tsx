@@ -1,0 +1,108 @@
+import { useMemo } from 'react';
+import type { JSX } from 'react';
+import { allSquares } from '../core/constants';
+import type { BoardSquare } from '../core/types';
+import { useGameStore } from '../store/useGameStore';
+import { GEO, TILE_HEIGHT, squareToWorld } from './geometry';
+import { getArenaMaterials } from './materials';
+import { Piece3D } from './PieceFactory';
+import { RunicIndicators } from './RunicIndicators';
+import { Sparks } from './Sparks';
+import { Torch } from './Torch';
+
+const CORNER = 4.88;
+const MERLON_STEP = 1.08;
+
+function Frame(): JSX.Element {
+  const materials = useMemo(() => getArenaMaterials(), []);
+  const merlons = useMemo(() => {
+    const positions: [number, number, number][] = [];
+    for (let offset = -4.3; offset <= 4.31; offset += MERLON_STEP) {
+      positions.push([offset, 0.3, -4.7]);
+      positions.push([offset, 0.3, 4.7]);
+      positions.push([-4.7, 0.3, offset]);
+      positions.push([4.7, 0.3, offset]);
+    }
+    return positions;
+  }, []);
+
+  return (
+    <group name="board-frame">
+      <mesh geometry={GEO.box} material={materials.stone} position={[0, -0.28, 0]} scale={[10.2, 0.32, 10.2]} receiveShadow />
+      <mesh geometry={GEO.box} material={materials.stone} position={[0, -0.06, -4.7]} scale={[10.2, 0.46, 0.55]} castShadow receiveShadow />
+      <mesh geometry={GEO.box} material={materials.stone} position={[0, -0.06, 4.7]} scale={[10.2, 0.46, 0.55]} castShadow receiveShadow />
+      <mesh geometry={GEO.box} material={materials.stone} position={[-4.7, -0.06, 0]} scale={[0.55, 0.46, 10.2]} castShadow receiveShadow />
+      <mesh geometry={GEO.box} material={materials.stone} position={[4.7, -0.06, 0]} scale={[0.55, 0.46, 10.2]} castShadow receiveShadow />
+      {merlons.map((position, index) => (
+        <mesh
+          key={`${position[0]}-${position[2]}-${index}`}
+          geometry={GEO.box}
+          material={materials.merlon}
+          position={position}
+          scale={[0.4, 0.34, 0.5]}
+          castShadow
+          receiveShadow
+        />
+      ))}
+      {[
+        [-CORNER, -CORNER],
+        [CORNER, -CORNER],
+        [-CORNER, CORNER],
+        [CORNER, CORNER],
+      ].map(([x, z]) => (
+        <group key={`${x}-${z}`} position={[x, 0, z]}>
+          <mesh geometry={GEO.cylinder} material={materials.stone} position={[0, 0.3, 0]} scale={[1.05, 1.2, 1.05]} castShadow receiveShadow />
+          <mesh geometry={GEO.cylinderTaper} material={materials.merlon} position={[0, 0.98, 0]} scale={[1.1, 0.24, 1.1]} castShadow />
+          <mesh geometry={GEO.torus} material={materials.iron} position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1.02, 1.02, 0.35]} castShadow />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+export function Board3D(): JSX.Element {
+  const board = useGameStore((state) => state.board);
+  const selected = useGameStore((state) => state.selected);
+  const selectSquare = useGameStore((state) => state.selectSquare);
+  const materials = useMemo(() => getArenaMaterials(), []);
+  const squares = useMemo(() => allSquares(), []);
+
+  return (
+    <group name="arena">
+      <Frame />
+      {squares.map((square: BoardSquare) => {
+        const file = square.charCodeAt(0) - 97;
+        const rank = Number.parseInt(square[1], 10) - 1;
+        const light = (file + rank) % 2 === 1;
+        const { x, z } = squareToWorld(square);
+        return (
+          <mesh
+            key={square}
+            name={`tile-${square}`}
+            geometry={GEO.roundedTile}
+            material={light ? materials.lightTile : materials.darkTile}
+            position={[x, -TILE_HEIGHT / 2, z]}
+            receiveShadow
+            onClick={(event) => {
+              event.stopPropagation();
+              selectSquare(square);
+            }}
+          />
+        );
+      })}
+      <RunicIndicators />
+      {board.map((piece) => (
+        <Piece3D
+          key={`${piece.color}${piece.type}-${piece.square}`}
+          piece={piece}
+          selected={selected === piece.square}
+        />
+      ))}
+      <Torch position={[-CORNER, 1.32, -CORNER]} seed={1.3} />
+      <Torch position={[CORNER, 1.32, -CORNER]} seed={4.7} />
+      <Torch position={[-CORNER, 1.32, CORNER]} seed={8.1} />
+      <Torch position={[CORNER, 1.32, CORNER]} seed={2.9} />
+      <Sparks />
+    </group>
+  );
+}

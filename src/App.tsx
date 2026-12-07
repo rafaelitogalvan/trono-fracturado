@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import type { JSX } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FACTIONS } from './campaign/factions';
@@ -11,6 +11,12 @@ import { PromotionDialog } from './ui/PromotionDialog';
 import { useCinematicClock } from './ui/hooks';
 
 type Screen = 'menu' | 'battle';
+type ViewMode = 'diorama' | 'board2d';
+
+const ArenaScene = lazy(async () => {
+  const module = await import('./engine3d/ArenaScene');
+  return { default: module.ArenaScene };
+});
 
 function resultHeadline(result: 'ongoing' | 'white' | 'black' | 'draw', playerColor: string): string {
   if (result === 'draw') return 'Tablas en el campo de batalla';
@@ -20,6 +26,7 @@ function resultHeadline(result: 'ongoing' | 'white' | 'black' | 'draw', playerCo
 
 export default function App(): JSX.Element {
   const [screen, setScreen] = useState<Screen>('menu');
+  const [view, setView] = useState<ViewMode>('diorama');
   useCinematicClock();
 
   const cameraMode = useGameStore((state) => state.cameraMode);
@@ -60,8 +67,14 @@ export default function App(): JSX.Element {
           >
             <GameHUD />
             <div className="battle-body">
-              <div className={`board-stage mode-${cameraMode}`}>
-                <Board2D />
+              <div className={`board-stage mode-${cameraMode} ${view === 'diorama' ? 'is-diorama' : ''}`}>
+                {view === 'diorama' ? (
+                  <Suspense fallback={<div className="arena-loading">Forjando el diorama…</div>}>
+                    <ArenaScene />
+                  </Suspense>
+                ) : (
+                  <Board2D />
+                )}
                 {isThinking || isResolving ? (
                   <div className="stage-indicator">
                     <span className="spinner" aria-hidden="true" />
@@ -119,6 +132,15 @@ export default function App(): JSX.Element {
                 </motion.div>
               ) : null}
             </AnimatePresence>
+            <button
+              type="button"
+              className="view-toggle"
+              onClick={() => {
+                setView(view === 'diorama' ? 'board2d' : 'diorama');
+              }}
+            >
+              {view === 'diorama' ? 'Tablero 2D' : 'Diorama 3D'}
+            </button>
             <button
               type="button"
               className="back-to-menu"
