@@ -1,6 +1,6 @@
 import type { AmbienceId } from './ambience';
 
-export type ScenarioId = 'patio' | 'puente' | 'catedral' | 'trono';
+export type ScenarioId = 'patio' | 'puente' | 'catedral' | 'trono' | 'pradera' | 'sembrados' | 'costa';
 
 export interface Scenario {
   id: ScenarioId;
@@ -41,9 +41,24 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
     ambience: 'inferno',
     fen: STANDARD_FEN,
   },
+  pradera: {
+    id: 'pradera', name: 'Pradera del Alba', ambience: 'meadow',
+    blurb: 'Prado abierto, colinas bajas y un cerco al borde del campo.',
+    fen: STANDARD_FEN,
+  },
+  sembrados: {
+    id: 'sembrados', name: 'Sembrados de Valen', ambience: 'harvest',
+    blurb: 'Hileras de trigo maduro y fardos junto al camino de la aldea.',
+    fen: STANDARD_FEN,
+  },
+  costa: {
+    id: 'costa', name: 'Costa de Sal', ambience: 'coast',
+    blurb: 'Arena, rocas y un embarcadero sobre el agua.',
+    fen: STANDARD_FEN,
+  },
 };
 
-export const SCENARIO_IDS: ScenarioId[] = ['patio', 'puente', 'catedral', 'trono'];
+export const SCENARIO_IDS: ScenarioId[] = ['pradera', 'sembrados', 'costa', 'patio', 'puente', 'catedral', 'trono'];
 
 export const SCENARIO_LIST: Scenario[] = SCENARIO_IDS.map((id) => SCENARIOS[id]);
 

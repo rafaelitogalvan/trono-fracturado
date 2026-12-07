@@ -24,7 +24,7 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
   const newGame = useGameStore((state) => state.newGame);
   const setDifficulty = useGameStore((state) => state.setDifficulty);
   const setPlayerColor = useGameStore((state) => state.setPlayerColor);
-  const [scenarioId, setScenarioId] = useState<ScenarioId>('patio');
+  const [scenarioId, setScenarioId] = useState<ScenarioId>('pradera');
   const [timeControl, setTimeControl] = useState<TimeControlId>('unlimited');
 
   const launcher = (): void => {
@@ -43,15 +43,13 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
   };
 
   return (
-    <main className="classic-setup">
+    <main className="classic-setup match-setup">
       <header className="classic-header">
         <button type="button" className="ghost-button" onClick={onBack}>
           ← Campamento
         </button>
         <div>
-          <p className="chapters-eyebrow">Batalla campal</p>
-          <h1 className="chapters-title">Elige tu campo de honor</h1>
-          <p className="chapters-subtitle">Reglas FIDE completas, sin objetivos ocultos.</p>
+          <h1 className="chapters-title">Batalla campal</h1>
         </div>
       </header>
 
@@ -65,6 +63,7 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
               <motion.button
                 type="button"
                 key={color}
+                aria-pressed={active}
                 className={`faction-card ${active ? 'is-active' : ''}`}
                 onClick={() => {
                   setPlayerColor(color);
@@ -74,7 +73,6 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
               >
                 <Crest faction={faction.id} size={64} />
                 <span className="faction-name">{faction.name}</span>
-                <span className="faction-motto">«{faction.motto}»</span>
                 <span className="faction-side">{color === 'w' ? 'Blancas' : 'Negras'}</span>
               </motion.button>
             );
@@ -91,6 +89,7 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
               <button
                 type="button"
                 key={level}
+                aria-pressed={level === difficulty}
                 className={`difficulty-card ${level === difficulty ? 'is-active' : ''}`}
                 onClick={() => {
                   setDifficulty(level);
@@ -115,6 +114,7 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
               <button
                 type="button"
                 key={scenario.id}
+                aria-pressed={active}
                 className={`scenario-card ${active ? 'is-active' : ''}`}
                 data-ambience={ambience.id}
                 onClick={() => {
@@ -137,6 +137,7 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
             <button
               type="button"
               key={id}
+              aria-pressed={id === timeControl}
               className={`segment ${id === timeControl ? 'is-active' : ''}`}
               onClick={() => {
                 setTimeControl(id);
@@ -156,7 +157,7 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
         whileTap={{ scale: 0.98 }}
         onClick={launcher}
       >
-        Desenvainar
+        Iniciar partida
       </motion.button>
     </main>
   );

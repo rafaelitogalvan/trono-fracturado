@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { getAmbience } from '../campaign/ambience';
 import { atlasNode } from '../campaign/atlas';
 import type { TerrainKind } from '../campaign/atlas';
 import type { Chapter } from '../campaign/chapters';
+import { commanderText } from '../campaign/chapters';
 import { CHARACTERS } from '../campaign/characters';
 import type { Character } from '../campaign/characters';
 import { getCosmetic } from '../campaign/cosmetics';
+import { dialogueRecording } from '../campaign/narration';
 import { soundEngine } from '../audio/SoundEngine';
 import { playInterfaceSound } from '../audio/useSoundBridge';
 import type { BattleReport } from '../store/useCampaignStore';
@@ -88,7 +90,10 @@ export function StoryCutscene({
   const speaker = current.speaker === 'alistair' ? commander : CHARACTERS[current.speaker];
   const narrationVolume = useSettingsStore((state) => state.narrationVolume);
   const muted = useSettingsStore((state) => state.muted);
-  const typed = useTypewriter(current.text, 29);
+  const typed = useTypewriter(commanderText(current.text, commander.name), 29);
+  const clip = dialogueRecording(chapter.id, mode, index, commander.id);
+  const source = clip ? `${clip.url}#t=${clip.start},${clip.end}` : undefined;
+  const narration = useRef<HTMLAudioElement | null>(null);
   const left = CHARACTERS[chapter.rival];
   const right = speaker.id !== left.id ? speaker : commander;
   const ambience = getAmbience(chapter.ambience);
@@ -101,21 +106,24 @@ export function StoryCutscene({
   }, [index, mode]);
 
   useEffect(() => {
-    if (muted || narrationVolume === 0 || typeof window === 'undefined') return;
-    const synth = window.speechSynthesis;
-    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
-    const utterance = new SpeechSynthesisUtterance(current.text);
-    utterance.lang = 'es-ES';
-    utterance.rate = 0.88;
-    utterance.pitch = 0.86;
-    utterance.volume = narrationVolume;
-    const voices = synth.getVoices();
-    utterance.voice = voices.find((voice) => voice.lang.toLowerCase() === 'es-es')
-      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith('es'))
-      ?? null;
-    synth.speak(utterance);
-    return () => synth.cancel();
-  }, [current.text, muted, narrationVolume]);
+    if (!source) return;
+    const audio = new Audio(source);
+    narration.current = audio;
+    return () => {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      narration.current = null;
+    };
+  }, [source]);
+
+  useEffect(() => {
+    const audio = narration.current;
+    if (!audio) return;
+    audio.volume = muted ? 0 : narrationVolume;
+    if (audio.volume > 0) void audio.play().catch(() => undefined);
+    else audio.pause();
+  }, [muted, narrationVolume, source]);
 
   const advance = (): void => {
     if (!typed.done) {

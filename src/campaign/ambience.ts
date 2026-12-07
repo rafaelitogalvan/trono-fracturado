@@ -1,4 +1,4 @@
-export type AmbienceId = 'dawn' | 'obsidian' | 'storm' | 'ruins' | 'inferno';
+export type AmbienceId = 'dawn' | 'obsidian' | 'storm' | 'ruins' | 'inferno' | 'meadow' | 'harvest' | 'coast';
 
 export type WeatherKind = 'none' | 'rain' | 'embers' | 'dust';
 
@@ -82,9 +82,37 @@ export const AMBIENCES: Record<AmbienceId, Ambience> = {
     weather: 'embers',
     weatherColor: '#ff8c4d',
   },
+  meadow: {
+    id: 'meadow', label: 'Pradera al sol', background: '#abc7d2',
+    fog: { color: '#afc8c1', density: 0.016 },
+    key: { color: '#fff3db', intensity: 2.15, position: [6, 11, 5] },
+    fill: { sky: '#c9e6ff', ground: '#6f884b', intensity: 0.88 },
+    rim: { color: '#c7def4', intensity: 0.43 },
+    torch: { color: '#ffdfaa', intensity: 0 }, exposure: 1.2, weather: 'none', weatherColor: '#ffffff',
+  },
+  harvest: {
+    id: 'harvest', label: 'Luz de cosecha', background: '#d2c2a3',
+    fog: { color: '#d9c5a1', density: 0.022 },
+    key: { color: '#ffe0a4', intensity: 2.1, position: [-8, 8, 4] },
+    fill: { sky: '#e5d8c2', ground: '#927344', intensity: 0.84 },
+    rim: { color: '#f0ba7c', intensity: 0.45 },
+    torch: { color: '#fce4b4', intensity: 0 }, exposure: 1.19, weather: 'none', weatherColor: '#ffffff',
+  },
+  coast: {
+    id: 'coast', label: 'Sol sobre la costa', background: '#a8c9da',
+    fog: { color: '#a9ced7', density: 0.018 },
+    key: { color: '#fff7ea', intensity: 2.2, position: [5, 12, -2] },
+    fill: { sky: '#e4f4ff', ground: '#a39676', intensity: 0.91 },
+    rim: { color: '#c2e7f4', intensity: 0.5 },
+    torch: { color: '#f7e9cc', intensity: 0 }, exposure: 1.18, weather: 'none', weatherColor: '#ffffff',
+  },
 };
 
-export const AMBIENCE_IDS: AmbienceId[] = ['dawn', 'obsidian', 'storm', 'ruins', 'inferno'];
+export const AMBIENCE_IDS: AmbienceId[] = ['dawn', 'obsidian', 'storm', 'ruins', 'inferno', 'meadow', 'harvest', 'coast'];
+
+export function isOpenTerrain(id: AmbienceId): boolean {
+  return id === 'meadow' || id === 'harvest' || id === 'coast';
+}
 
 export function getAmbience(id: AmbienceId): Ambience {
   return AMBIENCES[id] ?? AMBIENCES.dawn;

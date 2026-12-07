@@ -4,7 +4,7 @@ Todos los recursos de audio de esta carpeta proceden de fuentes publicadas bajo 
 
 | Archivo | Fuente | Autor |
 | --- | --- | --- |
-| `castle.mp3` | [Abandoned Castle Music (Loop)](https://opengameart.org/content/abandoned-castle-music-loop) | StarNinjas |
+| `castle.mp3`, `defeat.mp3` (fragmento procesado) | [Abandoned Castle Music (Loop)](https://opengameart.org/content/abandoned-castle-music-loop) | StarNinjas |
 | `bard.mp3` | [Medieval: The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale) | Random Mind |
 | `pursuit.mp3` | [Determined Pursuit](https://opengameart.org/content/determined-pursuit-epic-orchestra-loop) | Emma_MA |
 | `war.mp3` | [War Theme](https://opengameart.org/content/war-theme), versión 2 | Spring Spring |

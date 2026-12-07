@@ -19,19 +19,19 @@ export function MainMenu({ onClassic, onCampaign, onContinue, onSettings, onExit
   };
 
   return (
-    <main className="title-screen">
+    <main className="title-screen front-menu">
       <div className="title-screen-art" aria-hidden="true">
         <PortraitAvatar character={CHARACTERS.alistair} size={640} />
       </div>
       <section className="title-screen-content">
-        <h1>Trono<br />Fracturado</h1>
+        <h1>Trono <span>Fracturado</span></h1>
         <nav aria-label="Menú principal" className="title-screen-actions">
           {onContinue ? (
             <button type="button" className="title-screen-primary" onClick={() => act(onContinue)}>
               Continuar <small>{saveLabel ?? 'Partida guardada'}</small>
             </button>
           ) : null}
-          <button type="button" className={!onContinue ? 'title-screen-primary' : undefined} onClick={() => act(onClassic)}>
+          <button type="button" onClick={() => act(onClassic)}>
             Batalla campal
           </button>
           <button type="button" onClick={() => act(onCampaign)}>Modo historia</button>

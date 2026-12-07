@@ -32,8 +32,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps): JSX.Element {
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Ajustes">
-      <div className="modal-panel settings-panel">
-        <p className="modal-eyebrow">Sala de mandos</p>
+      <div className="modal-panel settings-panel game-settings">
         <h2 className="modal-title">Ajustes</h2>
 
         <section className="settings-block">

@@ -69,6 +69,7 @@ export interface GameStore {
   eventQueue: CinematicEvent[];
   activeEvent: CinematicEvent | null;
   isResolving: boolean;
+  boardView: 'diorama' | 'board2d';
   banner: string | null;
   battleLog: MoveRecord[];
   ambience: AmbienceId;
@@ -86,6 +87,7 @@ export interface GameStore {
   setDifficulty: (level: BotLevel) => void;
   setPlayerColor: (color: PieceColor) => void;
   setCameraMode: (mode: CameraMode) => void;
+  setBoardView: (view: GameStore['boardView']) => void;
   setMode: (mode: GameMode) => void;
   requestBotMove: () => Promise<void>;
   completeActiveEvent: () => void;
@@ -166,6 +168,7 @@ function snapshotOf(engine: ChessEngine): EngineSnapshot {
 
 export const useGameStore = create<GameStore>()((set, get) => ({
   ...snapshotOf(session.engine),
+  boardView: 'diorama',
   initialFen: session.engine.initialFen,
   selected: null,
   legalTargets: [],
@@ -218,7 +221,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       const engineStatus = session.engine.status();
       const outcome = evaluateMission(state.mission, record, engineStatus);
       const status = withMissionStatus(engineStatus, state.mission, outcome);
-      const events = scaleCinematicSequence(
+      const events = state.boardView === 'board2d' ? [] : scaleCinematicSequence(
         buildCinematicSequence({
           record,
           boardBefore,
@@ -241,6 +244,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         isResolving: Boolean(first),
         banner: describeBanner(record),
       });
+      if (!first) void get().requestBotMove();
       return { status: 'applied', record };
     } catch (error) {
       const reason = error instanceof ChessRuleError ? error.message : 'Movimiento rechazado por las leyes del reino';
@@ -439,6 +443,11 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   setPlayerColor: (color) => set({ playerColor: color }),
 
   setCameraMode: (mode) => set({ cameraMode: mode }),
+
+  setBoardView: (boardView) => {
+    set({ boardView });
+    if (boardView === 'board2d' && get().activeEvent) get().skipCinematics();
+  },
 
   setMode: (mode) => set({ mode }),
 

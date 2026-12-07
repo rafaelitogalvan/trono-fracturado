@@ -16,9 +16,9 @@ interface ResultsModalProps {
 }
 
 function headline(status: GameStatus, playerColor: PieceColor): string {
-  if (status.result === 'draw') return 'Tablas en el campo de batalla';
+  if (status.result === 'draw') return 'Tablas';
   const winner = status.result === 'white' ? 'w' : 'b';
-  return winner === playerColor ? 'La victoria es tuya' : 'El trono te ha sido arrebatado';
+  return winner === playerColor ? 'Victoria' : 'Derrota';
 }
 
 export function ResultsModal({
@@ -32,6 +32,7 @@ export function ResultsModal({
 }: ResultsModalProps): JSX.Element {
   const summary = battleSummary(history);
   const winnerFaction = FACTIONS[status.winner === 'b' ? 'ash' : 'dawn'];
+  const outcome = status.result === 'draw' ? 'draw' : status.winner === playerColor ? 'win' : 'loss';
 
   return (
     <motion.div
@@ -44,16 +45,16 @@ export function ResultsModal({
       aria-label="Resultado de la batalla"
     >
       <motion.div
-        className="modal-panel results-panel"
+        className="modal-panel results-panel battle-result"
+        data-outcome={outcome}
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 160, damping: 20 }}
       >
-        <p className="modal-eyebrow">Fin de la batalla</p>
         <h2 className="modal-title">{headline(status, playerColor)}</h2>
         <p className="results-cause">
           <span className="results-cause-tag">{endReasonLabel(status.endReason)}</span>
-          {status.winner ? ` · ${winnerFaction.name}` : ' · sin vencedor'}
+          {status.winner ? <span className="battle-result-winner">{winnerFaction.name}</span> : null}
         </p>
         <dl className="results-stats">
           <div>

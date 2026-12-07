@@ -74,6 +74,28 @@ describe('useGameStore · sincronización lógica ↔ cinemática', () => {
     }
   });
 
+  it('aplica y registra Dxh5 sin esperar una cinemática en 2D', () => {
+    const { newGame, setBoardView, selectSquare } = useGameStore.getState();
+    newGame({
+      fen: 'rnbqkbnr/ppppppp1/8/7p/4P3/8/PPPP1PPP/RNBQKBNR w KQkq h6 0 2',
+      playerColor: 'w',
+    });
+    setBoardView('board2d');
+    try {
+      selectSquare('d1');
+      expect(useGameStore.getState().legalTargets).toContainEqual(expect.objectContaining({ square: 'h5', kind: 'capture' }));
+      selectSquare('h5');
+      const state = useGameStore.getState();
+      expect(state.lastMove).toMatchObject({ san: 'Qxh5', capturedPiece: 'p' });
+      expect(state.board.find((piece) => piece.square === 'h5')).toMatchObject({ color: 'w', type: 'q' });
+      expect(state.battleLog).toHaveLength(1);
+      expect(state.activeEvent).toBeNull();
+    } finally {
+      setBoardView('diorama');
+      newGame();
+    }
+  });
+
   it('resuelve la coronación en dos pasos', () => {
     useGameStore.getState().newGame({ fen: PROMOTION_FEN, playerColor: 'w' });
     const first = useGameStore.getState().attemptMove('e7', 'e8');

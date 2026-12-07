@@ -15,8 +15,8 @@ export type SoundId =
 export const MUSIC_IDS: ReadonlySet<SoundId> = new Set<SoundId>(['horn', 'fanfare', 'defeat']);
 
 const SCORE_FILES = {
-  menu: 'castle.mp3',
-  chapters: 'bard.mp3',
+  menu: 'bard.mp3',
+  chapters: 'castle.mp3',
   battle: 'pursuit.mp3',
   classic: 'war.mp3',
 } as const;
@@ -28,6 +28,7 @@ const RECORDED_CUES: Partial<Record<SoundId, { file: string; gain: number }>> = 
   siege: { file: 'mace.mp3', gain: 0.85 },
   fall: { file: 'fall.mp3', gain: 0.75 },
   fanfare: { file: 'victory.mp3', gain: 0.75 },
+  defeat: { file: 'defeat.mp3', gain: 0.85 },
 };
 
 async function loadRecording(ctx: AudioContext, file: string, signal?: AbortSignal): Promise<AudioBuffer> {

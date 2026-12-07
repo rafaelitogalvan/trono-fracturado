@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import type { JSX } from 'react';
-import { getAmbience } from '../campaign/ambience';
+import { getAmbience, isOpenTerrain } from '../campaign/ambience';
 import { getCosmetic } from '../campaign/cosmetics';
 import { allSquares } from '../core/constants';
 import type { BoardSquare } from '../core/types';
@@ -225,6 +225,7 @@ export function Board3D(): JSX.Element {
   const particleQuality = qualityFor(useSettingsStore((state) => state.graphics)).particles;
   const squares = useMemo(() => allSquares(), []);
   const ambience = getAmbience(ambienceId);
+  const outdoors = isOpenTerrain(ambienceId);
 
   useEffect(() => {
     const cosmetic = getCosmetic(selectedCosmetic);
@@ -233,7 +234,11 @@ export function Board3D(): JSX.Element {
 
   return (
     <group name="arena">
-      <Frame quality={particleQuality} />
+      {outdoors ? (
+        <mesh name="board-frame" position={[0, -0.36, 0]} scale={[9.35, 0.44, 9.35]} geometry={GEO.box} receiveShadow>
+          <meshStandardMaterial color={ambienceId === 'coast' ? '#726654' : '#574333'} roughness={0.92} />
+        </mesh>
+      ) : <Frame quality={particleQuality} />}
       {squares.map((square: BoardSquare) => {
         const file = square.charCodeAt(0) - 97;
         const rank = Number.parseInt(square[1], 10) - 1;
@@ -265,11 +270,13 @@ export function Board3D(): JSX.Element {
       ))}
       <CombatGhosts />
       <CombatStage />
+      {!outdoors ? <>
       <Brazier position={[-CORNER, 1.32, -CORNER]} seed={1.3} intensity={ambience.torch.intensity} color={ambience.torch.color} quality={particleQuality} />
       <Brazier position={[CORNER, 1.32, -CORNER]} seed={4.7} intensity={ambience.torch.intensity} color={ambience.torch.color} quality={particleQuality} />
       <Brazier position={[-CORNER, 1.32, CORNER]} seed={8.1} intensity={ambience.torch.intensity} color={ambience.torch.color} quality={particleQuality} />
       <Brazier position={[CORNER, 1.32, CORNER]} seed={2.9} intensity={ambience.torch.intensity} color={ambience.torch.color} quality={particleQuality} />
       <Sparks quality={particleQuality} />
+      </> : null}
     </group>
   );
 }

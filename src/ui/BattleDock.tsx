@@ -47,8 +47,8 @@ export function BattleDock({ view, onToggleView, onPause, onLeave }: BattleDockP
       </div>
 
       <div className="dock-group">
-        <button type="button" className={`dock-button ${view === 'board2d' ? 'is-active' : ''}`} aria-pressed={view === 'board2d'} onClick={onToggleView}>
-          {view === 'board2d' ? 'Diorama 3D' : 'Vista 2D'}
+        <button type="button" className="dock-button" onClick={onToggleView}>
+          {view === 'board2d' ? 'Cambiar a diorama 3D' : 'Cambiar a tablero 2D'}
         </button>
         <button
           type="button"

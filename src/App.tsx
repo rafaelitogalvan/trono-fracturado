@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import './ui/screens.css';
 import type { JSX } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { playInterfaceSound, useSoundBridge, useSoundtrack } from './audio/useSoundBridge';
@@ -39,7 +40,7 @@ const ArenaScene = lazy(async () => {
 
 export default function App(): JSX.Element {
   const [screen, setScreen] = useState<Screen>('menu');
-  const [view, setView] = useState<ViewMode>('diorama');
+  const view: ViewMode = useGameStore((state) => state.boardView);
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -316,7 +317,7 @@ export default function App(): JSX.Element {
             <BattleDock
               view={view}
               onToggleView={() => {
-                setView(view === 'diorama' ? 'board2d' : 'diorama');
+                useGameStore.getState().setBoardView(view === 'diorama' ? 'board2d' : 'diorama');
               }}
               onPause={() => {
                 setPaused(true);

@@ -23,14 +23,17 @@ export function useSoundBridge(): void {
       if (state.selected !== previous.selected) {
         if (state.selected) soundEngine.play('tap', 0.75);
       }
-      if (state.lastMove !== previous.lastMove && state.lastMove && state.history.length > previous.history.length) {
-        for (const cue of cuesForMove(state.lastMove, state.playerColor)) {
+      const move = state.lastMove !== previous.lastMove && state.history.length > previous.history.length
+        ? state.lastMove
+        : null;
+      if (move) {
+        for (const cue of cuesForMove(move, state.playerColor)) {
           if (directorState.attached && state.activeEvent?.kind === 'duel' &&
               (cue.id === 'clash' || cue.id === 'arcane' || cue.id === 'siege')) continue;
           soundEngine.play(cue.id, cue.intensity);
         }
       }
-      if (!previous.status.isGameOver && state.status.isGameOver) {
+      if (!previous.status.isGameOver && state.status.isGameOver && !move?.isCheckmate) {
         for (const cue of cuesForGameOver(state.status, state.playerColor)) {
           soundEngine.play(cue.id, cue.intensity);
         }

@@ -3,6 +3,10 @@ import type { PieceColor, PieceType } from '../core/types';
 import type { AmbienceId } from './ambience';
 import type { CharacterId } from './characters';
 
+export function commanderText(text: string, commanderName: string): string {
+  return text.replaceAll('{commander}', commanderName);
+}
+
 export interface DialogueLine {
   speaker: CharacterId;
   text: string;
@@ -45,7 +49,7 @@ export const CHAPTERS: Chapter[] = [
     rival: 'vespera',
     reward: 'filo-dorado',
     briefing:
-      'La vanguardia de Ceniza sondea el paso al amanecer. Alistair ordena formar en la línea antigua: nadie cruza, nadie retrocede.',
+      'La vanguardia de Ceniza sondea el paso al amanecer. {commander} ordena formar en la línea antigua: nadie cruza, nadie retrocede.',
     objective: {
       kind: 'checkmate',
       label: 'Quebrar la vanguardia',
@@ -55,7 +59,7 @@ export const CHAPTERS: Chapter[] = [
     },
     prologue: [
       { speaker: 'alistair', text: 'La niebla se levanta con el sol. Detrás de ella, la Legión afila lo que le queda de hierro.' },
-      { speaker: 'vespera', text: 'Lord Alistair. El Tribunal no olvida a los que juraron a un rey que ya no respira.' },
+      { speaker: 'vespera', text: '{commander}. El Tribunal no olvida a los que juraron a un rey que ya no respira.' },
       { speaker: 'alistair', text: 'Yo juré al trono, inquisidora. El trono sigue en pie, aunque esté partido.' },
       { speaker: 'seraphine', text: 'Danos la orden y la línea aguanta hasta el mediodía. Después, hasta donde haga falta.' },
     ],
@@ -112,7 +116,7 @@ export const CHAPTERS: Chapter[] = [
       targetPiece: 'q',
     },
     prologue: [
-      { speaker: 'malakor', text: 'Llueve, Alistair. Mi dama se moja y aun así te mira desde el centro del tablero.' },
+      { speaker: 'malakor', text: 'Llueve, {commander}. Mi dama se moja y aun así te mira desde el centro del tablero.' },
       { speaker: 'alistair', text: 'Una dama sola en campo abierto es una provocación, majestad. O una trampa.' },
       { speaker: 'seraphine', text: 'Da igual cuál de las dos: si cae, la tormenta pelea por nosotros.' },
     ],
@@ -168,7 +172,7 @@ export const CHAPTERS: Chapter[] = [
       playerColor: 'w',
     },
     prologue: [
-      { speaker: 'malakor', text: 'Mira lo que has hecho, Alistair. El salón arde y tú sigues obedeciendo a un muerto.' },
+      { speaker: 'malakor', text: 'Mira lo que has hecho, {commander}. El salón arde y tú sigues obedeciendo a un muerto.' },
       { speaker: 'alistair', text: 'Obedezco al reino. El rey era solo su primer habitante.' },
       { speaker: 'seraphine', text: 'Las brasas nos llegan a las rodillas. Diga la orden de una vez.' },
       { speaker: 'malakor', text: 'Adelante. Que la última pieza que caiga sea la tuya.' },

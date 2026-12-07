@@ -89,13 +89,15 @@ describe('BotAI · minimax con poda alfa-beta', () => {
 
   it('emite iteraciones crecientes en modo asíncrono', async () => {
     const bot = new BotAI('caballero');
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+    const searchOptions = { timeBudgetMs: 2500 };
     const depths: number[] = [];
-    for await (const iteration of bot.iterate('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4')) {
+    for await (const iteration of bot.iterate(fen, searchOptions)) {
       depths.push(iteration.iterations);
     }
     expect(depths.length).toBeGreaterThan(0);
     expect(depths[depths.length - 1]).toBe(BOT_PROFILES.caballero.maxDepth);
-    const result = await bot.searchAsync('r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4');
+    const result = await bot.searchAsync(fen, searchOptions);
     expect(result).not.toBeNull();
   });
 

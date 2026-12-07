@@ -107,7 +107,7 @@ describe('interfaz · rediseño de la pantalla de batalla', () => {
     expect(html).toContain('Táctica 45°');
     expect(html).toContain('Cenital');
     expect(html).toContain('Libre');
-    expect(html).toContain('Vista 2D');
+    expect(html).toContain('Cambiar a tablero 2D');
     expect(html).toContain('Pausa');
     expect(html).toContain('Emblemas');
     expect(html).toContain('battle-dock');
@@ -121,7 +121,7 @@ describe('interfaz · rediseño de la pantalla de batalla', () => {
         onLeave: () => undefined,
       }),
     );
-    expect(board2d).toContain('Diorama 3D');
+    expect(board2d).toContain('Cambiar a diorama 3D');
     expect(board2d).toContain('disabled');
   });
 
@@ -191,7 +191,7 @@ describe('interfaz · rediseño de la pantalla de batalla', () => {
         onLeave: () => undefined,
       }),
     );
-    expect(html).toContain('La victoria es tuya');
+    expect(html).toContain('Victoria');
     expect(html).toContain('Jaque mate');
     expect(html).toContain('Revisar jugadas');
     expect(html).toContain('Capturas');
@@ -209,7 +209,7 @@ describe('interfaz · rediseño de la pantalla de batalla', () => {
         onLeave: () => undefined,
       }),
     );
-    expect(defeat).toContain('El trono te ha sido arrebatado');
+    expect(defeat).toContain('Derrota');
 
     const drawn = renderToString(
       createElement(ResultsModal, {
@@ -221,7 +221,7 @@ describe('interfaz · rediseño de la pantalla de batalla', () => {
         onLeave: () => undefined,
       }),
     );
-    expect(drawn).toContain('Tablas en el campo de batalla');
+    expect(drawn).toContain('Tablas');
     expect(drawn).toContain('Rey ahogado');
     expect(drawn).toContain('sin vencedor');
   });

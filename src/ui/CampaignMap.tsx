@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { getAmbience } from '../campaign/ambience';
 import { ATLAS_NODES, NODE_STATE_LABEL, nodeState, routeBetween, routePath, sampleRoute } from '../campaign/atlas';
 import type { TerrainKind } from '../campaign/atlas';
-import { CHAPTERS, getChapter } from '../campaign/chapters';
+import { CHAPTERS, commanderText, getChapter } from '../campaign/chapters';
 import { CHARACTERS } from '../campaign/characters';
 import { getCosmetic } from '../campaign/cosmetics';
 import { BOT_PROFILES } from '../core/BotAI';
@@ -314,7 +314,7 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
 
         <motion.aside
           key={chapter.id}
-          className="mission-card"
+          className="mission-card chapter-brief"
           initial={{ opacity: 0, x: 14 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.24 }}
@@ -335,7 +335,7 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
             </span>
             {chapter.objective.label}
           </p>
-          <p className="mission-card-briefing">{chapter.briefing}</p>
+          <p className="mission-card-briefing">{commanderText(chapter.briefing, commander.name)}</p>
           <dl className="mission-card-stats">
             <div>
               <dt>Dificultad</dt>
@@ -384,11 +384,8 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
         </motion.aside>
       </div>
 
-      <section className="wardrobe">
+      <section className="wardrobe chapter-arsenal">
         <h2 className="panel-title">Arsenal ceremonial</h2>
-        <p className="panel-hint">
-          Las recompensas de capítulo recorren las runas de tus piezas. Elige el acabado activo.
-        </p>
         <div className="wardrobe-grid">
           <button
             type="button"
