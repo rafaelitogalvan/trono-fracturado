@@ -39,7 +39,7 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # typecheck (tsc -b) + build de producción
 npm run preview    # sirve el build
-npm test           # suite completa (178 pruebas)
+npm test           # suite completa (204 pruebas)
 npm run lint       # oxlint
 ```
 
@@ -149,34 +149,65 @@ congelan la interfaz.
 
 ## Diorama 3D
 
-**Escena** (`ArenaScene.tsx`): `<Canvas shadows="soft" dpr={[1, 2]}>` con `ACESFilmicToneMapping` y
-exposición 1.1, `fogExp2` a ras de suelo, luz direccional principal con `shadow-mapSize` 2048², relleno
-`hemisphereLight` frío, contraluz azul y cuatro `PointLight` cálidas en las esquinas. Post-procesado con
-`EffectComposer`: `Bloom` con umbral 0.82 (solo emisivos y fuego) y `Vignette` cinematográfico.
+**Escena** (`ArenaScene.tsx`): `<Canvas shadows="soft" dpr={[1, 2]}>` con `ACESFilmicToneMapping`,
+exposición por capítulo, `fogExp2` a ras de suelo, luz direccional principal con `shadow-mapSize` 2048²,
+relleno `hemisphereLight` frío, contraluz y cuatro `PointLight` cálidas en las esquinas. Post-procesado
+con `EffectComposer`: `Bloom` contenido (`intensity={0.35}`, `luminanceThreshold={1.1}`) para que ningún
+emisivo genere halos cegadores, y `Vignette` cinematográfico (0.24 / 0.72).
+
+**Layout sin recortes**: la pantalla de batalla es un grid de `100dvh` con
+`grid-template-rows: auto minmax(0, 1fr)` y `overflow: hidden`; el cuerpo usa
+`minmax(0, 1fr) clamp(270px, 23vw, 360px)` y el panel derecho desplaza su contenido en lugar de
+recortarlo. Hay puntos de ruptura a 1024 px, 720 px y 700 px de alto: el HUD pasa a dos columnas con el
+objetivo a lo ancho, el panel se limita a 30-34 `dvh` y el tablero conserva su relación 1:1 dentro del
+alto disponible.
 
 **Tablero** (`Board3D.tsx`): 64 losas `RoundedBoxGeometry` con bisel, mármol envejecido con vetas doradas
 y obsidiana con runas grabadas. Las texturas se dibujan en `CanvasTexture` en tiempo de ejecución con un
 PRNG sembrado (albedo + bump + rugosidad + emisivo), así que no hay ningún asset externo. El marco es una
-fortaleza: losa de cimentación, cuatro muros con almenas, cuatro torreones en las esquinas y antorchas con
-llama animada y luz parpadeante por ruido sumado de senos. 220 chispas ascienden desde las antorchas en un
-único `InstancedMesh`.
+fortaleza: losa de cimentación, muro trasero con almenas, muros laterales bajos y cuatro torreones en las
+esquinas. El muro frontal quedó **por debajo de la superficie de las losas** y sin almenas, así que la fila
+1 nunca se tapa en la vista táctica a 45°. Antorchas con llama animada y luz parpadeante por ruido sumado de
+senos; 220 chispas ascienden en un único `InstancedMesh`.
 
 **Indicadores tácticos**: anillos rúnicos en el suelo sincronizados con el store — oro para la casilla
 seleccionada, azul arcano para movimientos legales y carmesí pulsante para capturas.
 
 **Piezas** (`PieceFactory.tsx`): cada pieza es una jerarquía de `THREE.Group` nombrados
 (`root → base → torso → head`, `rightArm → weapon`, `leftArm → shield`, `cape`) lista para que el
-`CombatDirector` de la Fase 3 anime arma, escudo y capa sin tocar la malla. Peón con escudo de lágrima y
-espada, torre gólem con balistas articuladas, caballo con corcel acorazado y jinete con lanza, alfil con
-báculo de cristal emisivo, dama valquiria con mandoble y capa, rey con corona radiante y espada larga.
+`CombatDirector` anime arma, escudo y capa sin tocar la malla. Sin conos con aros: cada clase se esculpe con
+perfiles de torno de alta resolución (64 segmentos) y elementos distintivos legibles en cenital.
+
+| Pieza | Silueta | Altura |
+| --- | --- | --- |
+| Peón | Yelmo con visera, cresta y escudo redondo con umbo | 0.74 |
+| Torre | Torreón octogonal con hiladas de ladrillo, puerta arqueada, antorchas y seis almenas | 0.82 |
+| Caballo | Cabeza de corcel extruida con crin, orejas, testuz armada y lanza en ristre | 0.97 |
+| Alfil | Mitra ranurada de cuatro faldones con cruz y báculo tallado sin aros | 1.20 |
+| Dama | Corona de ocho puntas afiladas, cetro con orbe y capa articulada | 1.33 |
+| Rey | Corona imperial con cuatro arcos y cruz rematada, espada larga al frente | 1.53 |
+
+Los anillos emisivos (`Torus`/`Ring`) desaparecieron de las bases y de los báculos: el material rúnico solo
+aparece en incrustaciones rectangulares y en los ojos, y los emisivos bajaron a 1,25-1,6 para no
+reventar el tone mapping.
+
+**Modelos externos opcionales** (`engine3d/models/`): si sueltas `pawn.glb`, `rook.glb`, `knight.glb`,
+`bishop.glb`, `queen.glb` y `king.glb` en `public/models/`, un sondeo `HEAD` al arrancar la escena los
+detecta y sustituye la silueta procedural por el modelo real, escalado a la altura de su clase. Se cargan
+con `useGLTF` + `useAnimations`, se clonan con `SkeletonUtils`, proyectan sombras y exponen sus clips
+(`idle`, `walk`, `attack`, `hit`, `death`, con alias y coincidencia parcial) al director de combate. Si un
+archivo falta o falla, esa pieza conserva su versión esculpida sin romper el rig.
+
+**Emblemas tácticos**: con la tecla `E` o el botón del panel se dibuja sobre cada pieza un sprite con su
+glifo (♟♞♝♜♛♚) generado por `CanvasTexture`, útil en vista cenital.
 
 **Facciones**: Orden del Alba (acero pulido, oro, marfil, capa azul) frente a Legión de Ceniza (acero
 negro, bronce envejecido, carmesí emisivo).
 
 **Rendimiento**: un catálogo único de geometrías (`GEO`) y materiales cacheados por facción se comparten
 entre las 32 piezas; las partículas van instanciadas; el chunk de la escena se carga con `React.lazy`, de
-modo que el bundle inicial es de 161 kB gzip y el motor 3D (304 kB gzip) solo se descarga al entrar en
-batalla.
+modo que el bundle inicial es de 161 kB gzip y el motor 3D (329 kB gzip, con el cargador de `.glb`) solo
+se descarga al entrar en batalla.
 
 ## Sistema de combate (Fase 3)
 
@@ -188,10 +219,15 @@ componente 3D se desmonta a mitad de secuencia, completa el evento para no dejar
 
 | Tramo | Tiempo | Qué ocurre |
 | --- | --- | --- |
-| Enfoque | 0 – 460 ms | `CameraRig` interpola a un contrapicado a 34° de FOV sobre el punto de encuentro |
-| Ejecución | 460 – 1440 ms | Se articulan `torso`, `head`, `rightArm`, `leftArm` y `weapon` según la clase |
-| Impacto | 1440 – 1500 ms | Hit-stop de 60 ms, destello de 150 ms, sacudida amortiguada y escombros |
-| Desenlace | 1500 – 2200 ms | La pieza derrotada vuelca, se desintegra y la cámara vuelve al preset |
+| Enfoque | 0 – 460 ms | `CameraRig` baja a un contrapicado de 33° mientras el atacante se planta a distancia de cuerpo a cuerpo y gira hacia el defensor |
+| Ejecución | 460 – 1440 ms | Anticipación hacia atrás y golpe rápido; el defensor queda en guardia, girado hacia el atacante |
+| Impacto | 1440 – 1500 ms | Hit-stop de 60 ms, chispas en el punto de contacto, destello, onda y sacudida |
+| Desenlace | 1500 – 2200 ms | Retroceso, caída real sobre las losas y desintegración; la cámara vuelve al preset |
+
+El defensor no se limita a girar sobre sí mismo: el atacante se detiene a entre 0,46 y 0,72 unidades del
+rival (nunca lo atraviesa), el defensor lo encara, el choque de armas emite escombros brillantes y una
+estela en el punto exacto de contacto, y tras el impacto retrocede, cae de espaldas y se disuelve. Si los
+modelos son `.glb`, se disparan los clips `attack` al ejecutar y `hit`/`death` al impactar y caer.
 
 Coreografías por clase: `cleave` (peón y rey: carga, tajo y estela), `lanceCharge` (caballo:
 embestida con lanza baja), `arcaneBolt` (alfil: canaliza y dispara un proyectil emisivo), `siegeShot`
@@ -290,7 +326,7 @@ lista de efectos según clase de atacante, jaque, mate o enroque. Si el navegado
 
 ```
 npm run build   # tsc -b estricto + build de Vite
-npm test        # 178 pruebas
+npm test        # 204 pruebas
 npx oxlint      # 0 errores, 0 avisos
 ```
 
@@ -334,6 +370,15 @@ npx oxlint      # 0 errores, 0 avisos
 - 12 pruebas de audio: motor sin `AudioContext`, construcción de nodos por efecto, reanudación en la
   primera interacción, acotado y notificación de volumen, silencio y liberación; más el mapa de
   eventos (piedra, captura por clase, jaque, mate, coronación, enroque y desenlace).
+- 4 pruebas del layout: anclaje a `100dvh`, grid `minmax(0, 1fr)`, panel con scroll propio, HUD en dos
+  columnas y puntos de ruptura.
+- 15 pruebas de escena del diorama: además de las anteriores, muro frontal rebajado por debajo de las
+  losas, ausencia de almenas frontales, cero aros `Torus`/`Ring` en las 32 piezas, seis alturas distintas
+  y emblemas solo al activarlos.
+- 5 pruebas del duelo cuerpo a cuerpo: distancia de guardia, giro del defensor, caída sobre el tablero,
+  clips `attack`/`hit`/`death` y chispas en el contacto.
+- 9 pruebas del cargador híbrido: rutas por clase, resolución de clips por alias, animaciones ausentes,
+  sondeo con respuesta y con fallo, idempotencia, notificación y ausencia de sondeo en SSR.
 - 5 pruebas de escena de ambientación: paleta de luces por capítulo, interpolación de niebla y fondo,
   conmutación de clima con su número de instancias, ausencia de partículas y animación de la lluvia.
 
@@ -350,3 +395,6 @@ npx oxlint      # 0 errores, 0 avisos
   clásico con escenario y reloj.
 - **Fase 5 (hecha):** audio procedural con Web Audio API, control de volumen en el HUD, historial
   desplegable, moral del ejército y repetición de la última batalla.
+- **Reestructuración visual (hecha):** layout `dvh` sin recortes, muro frontal rebajado, Bloom contenido,
+  piezas esculpidas con siluetas legibles en cenital, cargador híbrido de `.glb` con animaciones y duelo
+  cuerpo a cuerpo con choque de armas y caída.

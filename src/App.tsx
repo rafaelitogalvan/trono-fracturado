@@ -61,6 +61,21 @@ export default function App(): JSX.Element {
   const mode = useGameStore((state) => state.mode);
   const rematch = useGameStore((state) => state.rematch);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (event.key.toLowerCase() === 'e' && screen === 'battle') {
+        useGameStore.getState().toggleEmblems();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [screen]);
+
   const phase = useCampaignStore((state) => state.phase);
   const chapterId = useCampaignStore((state) => state.chapterId);
   const report = useCampaignStore((state) => state.report);

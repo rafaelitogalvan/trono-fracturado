@@ -10,6 +10,8 @@ import { GEO, TILE_HEIGHT, squareToWorld } from './geometry';
 import { CombatGhosts } from './CombatGhosts';
 import { CombatStage } from './CombatStage';
 import { applyCosmeticAccent, getArenaMaterials } from './materials';
+import { probePieceModels } from './models/modelRegistry';
+import { preloadPieceModels } from './models/useModelAvailability';
 import { Piece3D } from './PieceFactory';
 import { RunicIndicators } from './RunicIndicators';
 import { Sparks } from './Sparks';
@@ -17,30 +19,73 @@ import { Torch } from './Torch';
 
 const CORNER = 4.88;
 const MERLON_STEP = 1.08;
+const WALL_BACK_HEIGHT = 0.46;
+const WALL_SIDE_HEIGHT = 0.3;
+const WALL_FRONT_HEIGHT = 0.16;
 
 function Frame(): JSX.Element {
   const materials = useMemo(() => getArenaMaterials(), []);
   const merlons = useMemo(() => {
     const positions: [number, number, number][] = [];
+    const backMerlonY = -0.06 + WALL_BACK_HEIGHT / 2 + 0.17;
+    const sideMerlonY = -0.22 + WALL_SIDE_HEIGHT / 2 + 0.17;
     for (let offset = -4.3; offset <= 4.31; offset += MERLON_STEP) {
-      positions.push([offset, 0.3, -4.7]);
-      positions.push([offset, 0.3, 4.7]);
-      positions.push([-4.7, 0.3, offset]);
-      positions.push([4.7, 0.3, offset]);
+      positions.push([offset, backMerlonY, -4.7]);
+      positions.push([-4.7, sideMerlonY, offset]);
+      positions.push([4.7, sideMerlonY, offset]);
     }
     return positions;
   }, []);
 
   return (
     <group name="board-frame">
-      <mesh geometry={GEO.box} material={materials.stone} position={[0, -0.28, 0]} scale={[10.2, 0.32, 10.2]} receiveShadow />
-      <mesh geometry={GEO.box} material={materials.stone} position={[0, -0.06, -4.7]} scale={[10.2, 0.46, 0.55]} castShadow receiveShadow />
-      <mesh geometry={GEO.box} material={materials.stone} position={[0, -0.06, 4.7]} scale={[10.2, 0.46, 0.55]} castShadow receiveShadow />
-      <mesh geometry={GEO.box} material={materials.stone} position={[-4.7, -0.06, 0]} scale={[0.55, 0.46, 10.2]} castShadow receiveShadow />
-      <mesh geometry={GEO.box} material={materials.stone} position={[4.7, -0.06, 0]} scale={[0.55, 0.46, 10.2]} castShadow receiveShadow />
+      <mesh
+        name="frame-foundation"
+        geometry={GEO.box}
+        material={materials.stone}
+        position={[0, -0.28, 0]}
+        scale={[10.2, 0.32, 10.2]}
+        receiveShadow
+      />
+      <mesh
+        name="frame-wall-back"
+        geometry={GEO.box}
+        material={materials.stone}
+        position={[0, -0.06, -4.7]}
+        scale={[10.2, WALL_BACK_HEIGHT, 0.55]}
+        castShadow
+        receiveShadow
+      />
+      <mesh
+        name="frame-wall-front"
+        geometry={GEO.box}
+        material={materials.stone}
+        position={[0, -0.36, 4.7]}
+        scale={[10.2, WALL_FRONT_HEIGHT, 0.55]}
+        receiveShadow
+      />
+      <mesh
+        name="frame-wall-left"
+        geometry={GEO.box}
+        material={materials.stone}
+        position={[-4.7, -0.22, 0]}
+        scale={[0.55, WALL_SIDE_HEIGHT, 10.2]}
+        castShadow
+        receiveShadow
+      />
+      <mesh
+        name="frame-wall-right"
+        geometry={GEO.box}
+        material={materials.stone}
+        position={[4.7, -0.22, 0]}
+        scale={[0.55, WALL_SIDE_HEIGHT, 10.2]}
+        castShadow
+        receiveShadow
+      />
       {merlons.map((position, index) => (
         <mesh
           key={`${position[0]}-${position[2]}-${index}`}
+          name="frame-merlon"
           geometry={GEO.box}
           material={materials.merlon}
           position={position}
@@ -55,7 +100,7 @@ function Frame(): JSX.Element {
         [-CORNER, CORNER],
         [CORNER, CORNER],
       ].map(([x, z]) => (
-        <group key={`${x}-${z}`} position={[x, 0, z]}>
+        <group key={`${x}-${z}`} name="frame-tower" position={[x, 0, z]}>
           <mesh geometry={GEO.cylinder} material={materials.stone} position={[0, 0.3, 0]} scale={[1.05, 1.2, 1.05]} castShadow receiveShadow />
           <mesh geometry={GEO.cylinderTaper} material={materials.merlon} position={[0, 0.98, 0]} scale={[1.1, 0.24, 1.1]} castShadow />
           <mesh geometry={GEO.torus} material={materials.iron} position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1.02, 1.02, 0.35]} castShadow />
@@ -75,6 +120,12 @@ export function Board3D(): JSX.Element {
   const materials = useMemo(() => getArenaMaterials(), []);
   const squares = useMemo(() => allSquares(), []);
   const ambience = getAmbience(ambienceId);
+
+  useEffect(() => {
+    void probePieceModels().then(() => {
+      preloadPieceModels();
+    });
+  }, []);
 
   useEffect(() => {
     const cosmetic = getCosmetic(selectedCosmetic);

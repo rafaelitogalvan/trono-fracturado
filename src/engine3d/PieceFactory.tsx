@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { JSX } from 'react';
 import * as THREE from 'three';
-import type { BoardPiece, PieceType } from '../core/types';
 import { combatDirector, createPieceHandle } from '../animation/CombatDirector';
 import { resolveMountSquare } from '../animation/mountResolver';
-import { PIECE_Y, GEO, pieceScale, squareToWorld } from './geometry';
+import { PIECE_GLYPHS } from '../core/constants';
+import type { BoardPiece, PieceType } from '../core/types';
+import { useGameStore } from '../store/useGameStore';
+import { PIECE_Y, PIECE_TOP, GEO, pieceScale, squareToWorld } from './geometry';
 import { materialsForColor } from './materials';
 import type { FactionMaterials } from './materials';
+import { ModelPiece } from './models/ModelPiece';
+import type { ClipPlayback } from './models/ModelPiece';
+import { useModelAvailable } from './models/useModelAvailability';
 import { RIG_NODES } from './rig';
+import { createEmblemTexture } from './textures';
 
 type Vec3 = [number, number, number];
 
@@ -38,49 +44,57 @@ interface RigProps {
   materials: FactionMaterials;
 }
 
-function RuneCollar({ materials, radius = 0.34, y = 0.24 }: RigProps & { radius?: number; y?: number }): JSX.Element {
+function StauntonBase({ materials, radius = 1, gold = false }: RigProps & { radius?: number; gold?: boolean }): JSX.Element {
   return (
-    <Part
-      geometry={GEO.torusThin}
-      material={materials.rune}
-      position={[0, y, 0]}
-      rotation={[Math.PI / 2, 0, 0]}
-      scale={[radius * 2, radius * 2, radius * 2]}
-    />
+    <group name={RIG_NODES.base}>
+      <Part
+        geometry={GEO.stauntonBase}
+        material={materials.steelDark}
+        scale={[radius, 1, radius]}
+        receiveShadow
+      />
+      <Part
+        geometry={GEO.bead}
+        material={gold ? materials.gold : materials.steel}
+        position={[0, 0.16, 0]}
+        scale={[radius * 0.94, 1, radius * 0.94]}
+      />
+    </group>
   );
 }
 
 function Pawn({ materials }: RigProps): JSX.Element {
   return (
     <group name={RIG_NODES.root}>
-      <group name={RIG_NODES.base}>
-        <Part geometry={GEO.plinth} material={materials.steelDark} scale={[0.94, 1, 0.94]} receiveShadow />
-        <RuneCollar materials={materials} radius={0.3} y={0.22} />
+      <StauntonBase materials={materials} radius={0.9} />
+      <group name={RIG_NODES.torso} position={[0, 0.21, 0]}>
+        <Part geometry={GEO.stem} material={materials.cloth} position={[0, 0.04, 0]} scale={[0.96, 1.14, 0.96]} />
+        <Part geometry={GEO.box} material={materials.steel} position={[0, 0.3, 0.02]} scale={[0.31, 0.19, 0.23]} />
+        <Part geometry={GEO.box} material={materials.leather} position={[0, 0.14, 0]} scale={[0.35, 0.05, 0.27]} />
+        <Part geometry={GEO.sphere} material={materials.steel} position={[0.18, 0.36, 0]} scale={[0.18, 0.14, 0.18]} />
+        <Part geometry={GEO.sphere} material={materials.steel} position={[-0.18, 0.36, 0]} scale={[0.18, 0.14, 0.18]} />
+        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.33, 0.14]} scale={[0.06, 0.03, 0.01]} />
       </group>
-      <group name={RIG_NODES.torso} position={[0, 0.26, 0]}>
-        <Part geometry={GEO.cylinderTaper} material={materials.cloth} position={[0, 0.2, 0]} scale={[0.4, 0.4, 0.4]} />
-        <Part geometry={GEO.torus} material={materials.leather} position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.36, 0.36, 0.12]} />
-        <Part geometry={GEO.sphere} material={materials.steel} position={[0.17, 0.34, 0]} scale={[0.2, 0.16, 0.2]} />
-        <Part geometry={GEO.sphere} material={materials.steel} position={[-0.17, 0.34, 0]} scale={[0.2, 0.16, 0.2]} />
+      <group name={RIG_NODES.head} position={[0, 0.72, 0]}>
+        <Part geometry={GEO.pawnHelm} material={materials.steel} scale={[1, 1.06, 1]} />
+        <Part geometry={GEO.box} material={materials.steelDark} position={[0, 0.06, 0.19]} scale={[0.27, 0.11, 0.07]} />
+        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.075, 0.235]} scale={[0.15, 0.015, 0.012]} />
+        <Part geometry={GEO.box} material={materials.iron} position={[0, 0.15, 0.05]} scale={[0.09, 0.04, 0.24]} />
+        <Part geometry={GEO.pyramid} material={materials.gold} position={[0, 0.31, 0]} rotation={[0, Math.PI / 4, 0]} scale={[0.1, 0.13, 0.1]} />
       </group>
-      <group name={RIG_NODES.head} position={[0, 0.66, 0]}>
-        <Part geometry={GEO.sphere} material={materials.steel} scale={[0.24, 0.24, 0.24]} />
-        <Part geometry={GEO.coneFaceted} material={materials.steelDark} position={[0, 0.12, -0.01]} scale={[0.22, 0.18, 0.22]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[0, -0.01, 0.115]} scale={[0.1, 0.022, 0.02]} />
-      </group>
-      <group name={RIG_NODES.rightArm} position={[0.19, 0.6, 0]} rotation={[0.25, 0, -0.2]}>
-        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.06, 0]} scale={[0.11, 0.1, 0.11]} />
-        <group name={RIG_NODES.weapon} position={[0.01, -0.18, 0.06]} rotation={[0.5, 0, 0]}>
-          <Part geometry={GEO.box} material={materials.leather} scale={[0.035, 0.13, 0.035]} />
-          <Part geometry={GEO.box} material={materials.steel} position={[0, 0.16, 0]} scale={[0.05, 0.34, 0.018]} />
-          <Part geometry={GEO.box} material={materials.gold} position={[0, 0.0, 0]} scale={[0.16, 0.03, 0.04]} />
+      <group name={RIG_NODES.rightArm} position={[0.2, 0.6, 0.04]} rotation={[0.18, 0, -0.16]}>
+        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.05, 0]} scale={[0.1, 0.1, 0.1]} />
+        <group name={RIG_NODES.weapon} position={[0.01, -0.02, 0.06]} rotation={[0.3, 0, 0]}>
+          <Part geometry={GEO.cylinderSlim} material={materials.leather} scale={[0.045, 0.62, 0.045]} />
+          <Part geometry={GEO.pyramid} material={materials.steel} position={[0, 0.4, 0]} scale={[0.09, 0.2, 0.09]} />
+          <Part geometry={GEO.box} material={materials.gold} position={[0, 0.16, 0]} scale={[0.11, 0.025, 0.06]} />
         </group>
       </group>
-      <group name={RIG_NODES.leftArm} position={[-0.2, 0.58, 0.02]} rotation={[0.1, 0, 0.25]}>
-        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.05, 0]} scale={[0.1, 0.09, 0.1]} />
-        <group name={RIG_NODES.shield} position={[-0.02, -0.16, 0.06]} rotation={[0, 0.15, 0.12]}>
-          <Part geometry={GEO.shield} material={materials.steelDark} scale={[0.42, 0.42, 0.42]} />
-          <Part geometry={GEO.torusThin} material={materials.gold} scale={[0.12, 0.12, 0.12]} position={[0, 0, 0.045]} />
+      <group name={RIG_NODES.leftArm} position={[-0.2, 0.58, 0.05]} rotation={[0.05, 0, 0.2]}>
+        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.04, 0]} scale={[0.1, 0.09, 0.1]} />
+        <group name={RIG_NODES.shield} position={[-0.03, -0.05, 0.11]} rotation={[-1.42, 0, 0.16]}>
+          <Part geometry={GEO.roundShield} material={materials.steelDark} scale={[0.62, 0.62, 0.62]} />
+          <Part geometry={GEO.sphere} material={materials.gold} position={[0, 0.07, 0]} scale={[0.08, 0.08, 0.08]} />
         </group>
       </group>
     </group>
@@ -88,47 +102,85 @@ function Pawn({ materials }: RigProps): JSX.Element {
 }
 
 function Rook({ materials }: RigProps): JSX.Element {
+  const bricks = useMemo(() => {
+    const items: { position: Vec3; rotation: Vec3 }[] = [];
+    for (const row of [0.2, 0.4]) {
+      for (let index = 0; index < 8; index += 1) {
+        const angle = (index / 8) * Math.PI * 2 + (row > 0.2 ? Math.PI / 8 : 0);
+        items.push({
+          position: [Math.sin(angle) * 0.325, row, Math.cos(angle) * 0.325],
+          rotation: [0, angle, 0],
+        });
+      }
+    }
+    return items;
+  }, []);
+
+  const merlons = useMemo(() => {
+    const items: { position: Vec3; rotation: Vec3 }[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      const angle = (index / 6) * Math.PI * 2;
+      items.push({
+        position: [Math.sin(angle) * 0.28, 0.06, Math.cos(angle) * 0.28],
+        rotation: [0, angle, 0],
+      });
+    }
+    return items;
+  }, []);
+
   return (
     <group name={RIG_NODES.root}>
-      <group name={RIG_NODES.base}>
-        <Part geometry={GEO.columnBase} material={materials.steelDark} scale={[0.98, 1.1, 0.98]} receiveShadow />
-        <Part geometry={GEO.torusThin} material={materials.rune} position={[0, 0.03, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.8, 0.8, 0.8]} />
-      </group>
-      <group name={RIG_NODES.torso} position={[0, 0.18, 0]}>
-        <Part geometry={GEO.box} material={materials.steel} position={[0, 0.34, 0]} scale={[0.62, 0.46, 0.5]} />
-        <Part geometry={GEO.box} material={materials.steelDark} position={[0, 0.34, 0.2]} scale={[0.5, 0.34, 0.16]} />
-        <Part geometry={GEO.box} material={materials.steelDark} position={[0, 0.34, -0.2]} scale={[0.5, 0.34, 0.16]} />
-        <Part geometry={GEO.torus} material={materials.gold} position={[0, 0.16, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.56, 0.56, 0.16]} />
-        <Part geometry={GEO.box} material={materials.steel} position={[0.34, 0.5, 0]} scale={[0.16, 0.14, 0.42]} />
-        <Part geometry={GEO.box} material={materials.steel} position={[-0.34, 0.5, 0]} scale={[0.16, 0.14, 0.42]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.42, 0.27]} scale={[0.22, 0.03, 0.02]} />
-      </group>
-      <group name={RIG_NODES.head} position={[0, 0.72, 0]}>
-        <Part geometry={GEO.box} material={materials.steelDark} scale={[0.34, 0.2, 0.34]} />
-        <Part geometry={GEO.box} material={materials.gold} position={[0, 0.12, 0]} scale={[0.4, 0.05, 0.4]} />
-        {[-1, 0, 1].map((slot) => (
+      <StauntonBase materials={materials} radius={1} />
+      <group name={RIG_NODES.torso} position={[0, 0.2, 0]}>
+        <Part geometry={GEO.rookTower} material={materials.steel} scale={[1, 1.2, 1]} />
+        {bricks.map((brick, index) => (
           <Part
-            key={slot}
+            key={`brick-${index}`}
             geometry={GEO.box}
-            material={materials.steel}
-            position={[slot * 0.13, 0.19, 0]}
-            scale={[0.08, 0.12, 0.3]}
+            material={index % 2 === 0 ? materials.steelDark : materials.steel}
+            position={brick.position}
+            rotation={brick.rotation}
+            scale={[0.14, 0.035, 0.05]}
           />
         ))}
-        <Part geometry={GEO.box} material={materials.rune} position={[0, 0, 0.175]} scale={[0.2, 0.05, 0.02]} />
+        <Part
+          geometry={GEO.rookDoor}
+          material={materials.steelDark}
+          position={[0, 0.02, 0.315]}
+          scale={[1, 1, 1.4]}
+        />
+        <Part geometry={GEO.box} material={materials.iron} position={[0, 0.4, 0]} scale={[0.5, 0.03, 0.5]} />
+        <Part geometry={GEO.cylinderSlim} material={materials.leather} position={[0.3, 0.5, 0.04]} rotation={[0, 0, -0.35]} scale={[0.05, 0.28, 0.05]} />
+        <Part geometry={GEO.coneFaceted} material={materials.rune} position={[0.34, 0.66, 0.04]} scale={[0.09, 0.13, 0.09]} />
+        <Part geometry={GEO.cylinderSlim} material={materials.leather} position={[-0.3, 0.5, 0.04]} rotation={[0, 0, 0.35]} scale={[0.05, 0.28, 0.05]} />
+        <Part geometry={GEO.coneFaceted} material={materials.rune} position={[-0.34, 0.66, 0.04]} scale={[0.09, 0.13, 0.09]} />
       </group>
-      <group name={RIG_NODES.rightArm} position={[0.36, 0.5, 0.06]} rotation={[0, 0, -0.08]}>
-        <Part geometry={GEO.cylinder} material={materials.steelDark} position={[0.08, 0.02, 0.12]} rotation={[Math.PI / 2, 0, 0]} scale={[0.14, 0.42, 0.14]} />
-        <group name={RIG_NODES.weapon} position={[0.08, 0.02, 0.34]}>
-          <Part geometry={GEO.cylinder} material={materials.iron} rotation={[Math.PI / 2, 0, 0]} scale={[0.17, 0.18, 0.17]} />
-          <Part geometry={GEO.torusThin} material={materials.gold} position={[0, 0, 0.09]} rotation={[0, 0, 0]} scale={[0.3, 0.3, 0.3]} />
+      <group name={RIG_NODES.head} position={[0, 0.92, 0]}>
+        <Part geometry={GEO.cylinderTaper} material={materials.steelDark} scale={[0.78, 0.06, 0.78]} />
+        {merlons.map((merlon, index) => (
+          <Part
+            key={`merlon-${index}`}
+            geometry={GEO.box}
+            material={materials.steel}
+            position={merlon.position}
+            rotation={merlon.rotation}
+            scale={[0.18, 0.16, 0.1]}
+          />
+        ))}
+        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.02, 0.34]} scale={[0.16, 0.02, 0.012]} />
+      </group>
+      <group name={RIG_NODES.rightArm} position={[0.34, 0.56, 0.02]} rotation={[0, 0, -0.06]}>
+        <Part geometry={GEO.cylinder} material={materials.iron} rotation={[Math.PI / 2, 0, 0]} position={[0.06, 0, 0.16]} scale={[0.16, 0.34, 0.16]} />
+        <group name={RIG_NODES.weapon} position={[0.06, 0, 0.33]}>
+          <Part geometry={GEO.cylinderTaper} material={materials.steelDark} rotation={[Math.PI / 2, 0, 0]} scale={[0.15, 0.16, 0.15]} />
+          <Part geometry={GEO.box} material={materials.gold} position={[0, 0, 0.06]} scale={[0.19, 0.19, 0.02]} />
         </group>
       </group>
-      <group name={RIG_NODES.leftArm} position={[-0.36, 0.5, 0.06]} rotation={[0, 0, 0.08]}>
-        <Part geometry={GEO.cylinder} material={materials.steelDark} position={[-0.08, 0.02, 0.12]} rotation={[Math.PI / 2, 0, 0]} scale={[0.14, 0.42, 0.14]} />
-        <group name={RIG_NODES.shield} position={[-0.08, 0.02, 0.34]}>
-          <Part geometry={GEO.cylinder} material={materials.iron} rotation={[Math.PI / 2, 0, 0]} scale={[0.17, 0.18, 0.17]} />
-          <Part geometry={GEO.torusThin} material={materials.gold} position={[0, 0, 0.09]} scale={[0.3, 0.3, 0.3]} />
+      <group name={RIG_NODES.leftArm} position={[-0.34, 0.56, 0.02]} rotation={[0, 0, 0.06]}>
+        <Part geometry={GEO.cylinder} material={materials.iron} rotation={[Math.PI / 2, 0, 0]} position={[-0.06, 0, 0.16]} scale={[0.16, 0.34, 0.16]} />
+        <group name={RIG_NODES.shield} position={[-0.06, 0, 0.33]}>
+          <Part geometry={GEO.cylinderTaper} material={materials.steelDark} rotation={[Math.PI / 2, 0, 0]} scale={[0.15, 0.16, 0.15]} />
+          <Part geometry={GEO.box} material={materials.gold} position={[0, 0, 0.06]} scale={[0.19, 0.19, 0.02]} />
         </group>
       </group>
     </group>
@@ -138,46 +190,52 @@ function Rook({ materials }: RigProps): JSX.Element {
 function Knight({ materials }: RigProps): JSX.Element {
   return (
     <group name={RIG_NODES.root}>
-      <group name={RIG_NODES.base}>
-        <Part geometry={GEO.plinth} material={materials.steelDark} scale={[1, 0.9, 1]} receiveShadow />
-      </group>
+      <StauntonBase materials={materials} radius={1} />
       <group name={RIG_NODES.torso} position={[0, 0.22, 0]}>
-        <Part geometry={GEO.capsule} material={materials.steel} position={[0, 0.16, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.34, 0.32, 0.3]} />
-        <Part geometry={GEO.box} material={materials.cloth} position={[0, 0.3, 0]} scale={[0.34, 0.1, 0.42]} />
+        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, 0.16, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.44, 0.42, 0.36]} />
+        <Part geometry={GEO.box} material={materials.steel} position={[0, 0.22, 0.23]} scale={[0.4, 0.26, 0.1]} />
+        <Part geometry={GEO.box} material={materials.gold} position={[0, 0.3, 0.285]} scale={[0.24, 0.05, 0.03]} />
+        <Part geometry={GEO.box} material={materials.cloth} position={[0, 0.06, -0.02]} scale={[0.52, 0.16, 0.5]} />
         {[
-          [0.24, -0.02, 0.14],
-          [0.24, -0.02, -0.14],
-          [-0.24, -0.02, 0.14],
-          [-0.24, -0.02, -0.14],
-        ].map(([x, y, z]) => (
+          [0.22, 0.14],
+          [0.22, -0.14],
+          [-0.22, 0.14],
+          [-0.22, -0.14],
+        ].map(([x, z]) => (
           <Part
-            key={`${x}-${z}`}
-            geometry={GEO.cylinder}
+            key={`leg-${x}-${z}`}
+            geometry={GEO.cylinderSlim}
             material={materials.steelDark}
-            position={[x, y - 0.08, z]}
-            scale={[0.09, 0.26, 0.09]}
+            position={[x, 0.02, z]}
+            scale={[0.075, 0.2, 0.075]}
           />
         ))}
-        <Part geometry={GEO.cylinderTaper} material={materials.steel} position={[0.26, 0.34, 0]} rotation={[0, 0, -0.6]} scale={[0.18, 0.38, 0.18]} />
-        <Part geometry={GEO.box} material={materials.steel} position={[0.44, 0.5, 0]} rotation={[0, 0, -0.2]} scale={[0.26, 0.14, 0.16]} />
-        <Part geometry={GEO.coneFaceted} material={materials.gold} position={[0.44, 0.56, 0]} rotation={[0, 0, Math.PI]} scale={[0.07, 0.16, 0.07]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[0.48, 0.5, 0.09]} scale={[0.05, 0.02, 0.02]} />
       </group>
-      <group name={RIG_NODES.head} position={[-0.06, 0.78, 0]}>
-        <Part geometry={GEO.sphere} material={materials.cloth} scale={[0.2, 0.22, 0.2]} />
-        <Part geometry={GEO.coneFaceted} material={materials.steel} position={[0, 0.14, 0]} scale={[0.2, 0.2, 0.2]} />
+      <group name={RIG_NODES.head} position={[0, 0.84, 0]}>
+        <Part geometry={GEO.knightHead} material={materials.steel} scale={[1.12, 1.12, 1.04]} />
+        <Part geometry={GEO.sphere} material={materials.steelDark} position={[0, 0.0, 0.2]} scale={[0.24, 0.24, 0.24]} />
+        <Part geometry={GEO.box} material={materials.gold} position={[0, -0.06, 0.28]} scale={[0.16, 0.05, 0.05]} />
+        <Part geometry={GEO.pyramid} material={materials.steel} position={[0.08, 0.26, -0.02]} rotation={[0.18, 0, 0.06]} scale={[0.07, 0.19, 0.07]} />
+        <Part geometry={GEO.pyramid} material={materials.steel} position={[-0.08, 0.26, -0.02]} rotation={[0.18, 0, -0.06]} scale={[0.07, 0.19, 0.07]} />
+        <Part geometry={GEO.box} material={materials.cloth} position={[0, 0.06, -0.19]} rotation={[0.1, 0, 0]} scale={[0.05, 0.34, 0.16]} />
+        <Part geometry={GEO.sphereDetail} material={materials.eye} position={[0.1, 0.04, 0.2]} scale={[0.05, 0.05, 0.05]} />
+        <Part geometry={GEO.sphereDetail} material={materials.eye} position={[-0.1, 0.04, 0.2]} scale={[0.05, 0.05, 0.05]} />
       </group>
-      <group name={RIG_NODES.rightArm} position={[-0.1, 0.74, 0.12]} rotation={[0.2, 0, 0.35]}>
+      <group name={RIG_NODES.rightArm} position={[0.16, 0.8, 0.12]} rotation={[0.15, 0, -0.3]}>
         <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.05, 0]} scale={[0.1, 0.1, 0.1]} />
-        <group name={RIG_NODES.weapon} position={[0.1, 0.02, 0.1]} rotation={[Math.PI / 2 - 0.5, 0, 0]}>
-          <Part geometry={GEO.cylinderSlim} material={materials.leather} scale={[0.05, 0.86, 0.05]} />
-          <Part geometry={GEO.coneFaceted} material={materials.steel} position={[0, 0.5, 0]} scale={[0.09, 0.22, 0.09]} />
-          <Part geometry={GEO.torusThin} material={materials.gold} position={[0, 0.28, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.12, 0.12, 0.12]} />
+        <group name={RIG_NODES.weapon} position={[0.02, 0.02, 0.24]} rotation={[Math.PI / 2 - 0.12, 0, 0]}>
+          <Part geometry={GEO.cylinderSlim} material={materials.leather} scale={[0.05, 1.15, 0.05]} />
+          <Part geometry={GEO.pyramid} material={materials.steel} position={[0, 0.68, 0]} scale={[0.1, 0.26, 0.1]} />
+          <Part geometry={GEO.box} material={materials.gold} position={[0, 0.46, 0]} scale={[0.15, 0.03, 0.03]} />
+          <Part geometry={GEO.box} material={materials.cloth} position={[0, 0.52, 0.03]} rotation={[0, 0, 0.2]} scale={[0.16, 0.16, 0.012]} />
         </group>
       </group>
-      <group name={RIG_NODES.leftArm} position={[-0.1, 0.74, -0.12]} rotation={[-0.2, 0, 0.35]}>
-        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.05, 0]} scale={[0.1, 0.1, 0.1]} />
-        <Part geometry={GEO.shield} material={materials.steelDark} position={[0.04, -0.16, -0.12]} rotation={[0, -0.4, 0]} scale={[0.34, 0.34, 0.34]} />
+      <group name={RIG_NODES.leftArm} position={[-0.18, 0.78, 0.02]} rotation={[0.05, 0, 0.28]}>
+        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.04, 0]} scale={[0.1, 0.1, 0.1]} />
+        <group name={RIG_NODES.shield} position={[-0.04, -0.1, 0.06]} rotation={[-1.4, 0, -0.12]}>
+          <Part geometry={GEO.roundShield} material={materials.steelDark} scale={[0.5, 0.5, 0.5]} />
+          <Part geometry={GEO.box} material={materials.gold} position={[0, 0.06, 0]} scale={[0.2, 0.03, 0.03]} />
+        </group>
       </group>
     </group>
   );
@@ -186,34 +244,38 @@ function Knight({ materials }: RigProps): JSX.Element {
 function Bishop({ materials }: RigProps): JSX.Element {
   return (
     <group name={RIG_NODES.root}>
-      <group name={RIG_NODES.base}>
-        <Part geometry={GEO.plinth} material={materials.steelDark} scale={[0.96, 1, 0.96]} receiveShadow />
+      <StauntonBase materials={materials} radius={0.94} />
+      <group name={RIG_NODES.torso} position={[0, 0.2, 0]}>
+        <Part geometry={GEO.robe} material={materials.cloth} scale={[1, 1.16, 1]} />
+        <Part geometry={GEO.box} material={materials.steelDark} position={[0, 0.24, 0.18]} scale={[0.26, 0.3, 0.08]} />
+        <Part geometry={GEO.cross} material={materials.gold} position={[0, 0.3, 0.23]} scale={[0.9, 0.9, 0.9]} />
+        <Part geometry={GEO.box} material={materials.gold} position={[0, 0.12, 0]} scale={[0.36, 0.035, 0.36]} />
+        <Part geometry={GEO.sphere} material={materials.steel} position={[0.2, 0.44, 0]} scale={[0.16, 0.14, 0.16]} />
+        <Part geometry={GEO.sphere} material={materials.steel} position={[-0.2, 0.44, 0]} scale={[0.16, 0.14, 0.16]} />
       </group>
-      <group name={RIG_NODES.torso} position={[0, 0.24, 0]}>
-        <Part geometry={GEO.cylinderTaperStrong} material={materials.cloth} position={[0, 0.34, 0]} scale={[0.62, 0.72, 0.62]} />
-        <Part geometry={GEO.cylinderTaper} material={materials.steel} position={[0, 0.6, 0]} scale={[0.34, 0.26, 0.34]} />
-        <Part geometry={GEO.torus} material={materials.gold} position={[0, 0.44, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.5, 0.5, 0.1]} />
-        <Part geometry={GEO.sphere} material={materials.gold} position={[0, 0.32, 0.24]} scale={[0.08, 0.12, 0.06]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.5, 0.29]} scale={[0.12, 0.24, 0.02]} />
+      <group name={RIG_NODES.head} position={[0, 0.86, 0]}>
+        <Part geometry={GEO.sphereDetail} material={materials.cloth} scale={[0.34, 0.36, 0.34]} />
+        <Part geometry={GEO.mitre} material={materials.cloth} position={[0, 0.16, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1.05, 1.15, 1.05]} />
+        <Part geometry={GEO.box} material={materials.steelDark} position={[0, 0.28, 0]} scale={[0.02, 0.26, 0.34]} />
+        <Part geometry={GEO.box} material={materials.steelDark} position={[0, 0.28, 0]} scale={[0.34, 0.26, 0.02]} />
+        <Part geometry={GEO.crossSmall} material={materials.gold} position={[0, 0.62, 0]} scale={[1, 1, 1]} />
+        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.06, 0.18]} scale={[0.05, 0.02, 0.01]} />
       </group>
-      <group name={RIG_NODES.head} position={[0, 0.96, 0]}>
-        <Part geometry={GEO.sphere} material={materials.cloth} scale={[0.2, 0.22, 0.2]} />
-        <Part geometry={GEO.cone} material={materials.cloth} position={[0, 0.16, -0.02]} rotation={[0.1, 0, 0]} scale={[0.3, 0.34, 0.3]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.02, 0.15]} scale={[0.06, 0.06, 0.02]} />
-      </group>
-      <group name={RIG_NODES.rightArm} position={[0.26, 0.86, 0.04]} rotation={[0.15, 0, -0.25]}>
-        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.1, 0]} scale={[0.1, 0.12, 0.1]} />
-        <group name={RIG_NODES.weapon} position={[0.04, 0.02, 0.02]}>
-          <Part geometry={GEO.cylinderSlim} material={materials.wood} scale={[0.045, 1.28, 0.045]} />
-          <Part geometry={GEO.torusThin} material={materials.gold} position={[0, 0.44, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.16, 0.16, 0.16]} />
-          <Part geometry={GEO.octahedron} material={materials.crystal} position={[0, 0.72, 0]} scale={[0.16, 0.24, 0.16]} />
-          <Part geometry={GEO.torusThin} material={materials.rune} position={[0, 0.72, 0]} rotation={[0.5, 0.4, 0]} scale={[0.4, 0.4, 0.4]} />
+      <group name={RIG_NODES.rightArm} position={[0.26, 0.78, 0.06]} rotation={[0.12, 0, -0.22]}>
+        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.08, 0]} scale={[0.1, 0.12, 0.1]} />
+        <group name={RIG_NODES.weapon} position={[0.03, 0.02, 0.02]}>
+          <Part geometry={GEO.cylinderSlim} material={materials.wood} scale={[0.045, 1.32, 0.045]} />
+          <Part geometry={GEO.sphere} material={materials.gold} position={[0, 0.6, 0]} scale={[0.075, 0.075, 0.075]} />
+          <Part geometry={GEO.cylinderSlim} material={materials.gold} position={[0, 0.68, 0.04]} rotation={[0.55, 0, 0]} scale={[0.05, 0.18, 0.05]} />
+          <Part geometry={GEO.cylinderSlim} material={materials.gold} position={[0, 0.72, 0.13]} rotation={[1.35, 0, 0]} scale={[0.05, 0.16, 0.05]} />
+          <Part geometry={GEO.sphere} material={materials.gold} position={[0, 0.68, 0.2]} scale={[0.08, 0.08, 0.08]} />
+          <Part geometry={GEO.octahedron} material={materials.crystal} position={[0, 0.76, 0.2]} scale={[0.1, 0.15, 0.1]} />
         </group>
       </group>
-      <group name={RIG_NODES.leftArm} position={[-0.26, 0.86, 0.04]} rotation={[0.3, 0, 0.22]}>
-        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.1, 0]} scale={[0.1, 0.12, 0.1]} />
-        <Part geometry={GEO.box} material={materials.leather} position={[-0.02, -0.2, 0.06]} rotation={[0.2, 0, 0]} scale={[0.16, 0.2, 0.04]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[-0.02, -0.2, 0.085]} scale={[0.08, 0.1, 0.01]} />
+      <group name={RIG_NODES.leftArm} position={[-0.26, 0.76, 0.06]} rotation={[0.3, 0, 0.22]}>
+        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.08, 0]} scale={[0.1, 0.12, 0.1]} />
+        <Part geometry={GEO.box} material={materials.leather} position={[-0.03, -0.18, 0.08]} rotation={[0.25, 0, 0.1]} scale={[0.2, 0.24, 0.05]} />
+        <Part geometry={GEO.box} material={materials.cloth} position={[-0.03, -0.18, 0.105]} rotation={[0.25, 0, 0.1]} scale={[0.17, 0.21, 0.02]} />
       </group>
     </group>
   );
@@ -222,91 +284,117 @@ function Bishop({ materials }: RigProps): JSX.Element {
 function Queen({ materials }: RigProps): JSX.Element {
   return (
     <group name={RIG_NODES.root}>
-      <group name={RIG_NODES.base}>
-        <Part geometry={GEO.plinth} material={materials.gold} scale={[1, 1.05, 1]} receiveShadow />
-        <RuneCollar materials={materials} radius={0.34} y={0.2} />
-      </group>
-      <group name={RIG_NODES.cape} position={[0, 0.62, -0.18]} rotation={[0.12, 0, 0]}>
+      <StauntonBase materials={materials} radius={1} gold />
+      <group name={RIG_NODES.cape} position={[0, 0.62, -0.2]} rotation={[0.14, 0, 0]}>
         <Part geometry={GEO.cape} material={materials.cape} scale={[0.92, 1.05, 1]} />
       </group>
-      <group name={RIG_NODES.torso} position={[0, 0.26, 0]}>
-        <Part geometry={GEO.cylinderTaperStrong} material={materials.steel} position={[0, 0.36, 0]} scale={[0.56, 0.7, 0.56]} />
-        <Part geometry={GEO.cylinderTaper} material={materials.gold} position={[0, 0.62, 0]} scale={[0.36, 0.2, 0.36]} />
-        <Part geometry={GEO.torus} material={materials.gold} position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.44, 0.44, 0.12]} />
-        <Part geometry={GEO.sphere} material={materials.steel} position={[0.2, 0.58, 0]} scale={[0.2, 0.16, 0.2]} />
-        <Part geometry={GEO.sphere} material={materials.steel} position={[-0.2, 0.58, 0]} scale={[0.2, 0.16, 0.2]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.44, 0.25]} scale={[0.1, 0.2, 0.02]} />
+      <group name={RIG_NODES.torso} position={[0, 0.2, 0]}>
+        <Part geometry={GEO.robe} material={materials.steel} position={[0, 0, 0]} scale={[0.9, 1.32, 0.9]} />
+        <Part geometry={GEO.bead} material={materials.gold} position={[0, 0.52, 0]} scale={[0.72, 1, 0.72]} />
+        <Part geometry={GEO.box} material={materials.steelDark} position={[0, 0.32, 0.2]} scale={[0.24, 0.28, 0.07]} />
+        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.36, 0.24]} scale={[0.05, 0.16, 0.01]} />
+        <Part geometry={GEO.sphere} material={materials.steel} position={[0.21, 0.48, 0]} scale={[0.17, 0.14, 0.17]} />
+        <Part geometry={GEO.sphere} material={materials.steel} position={[-0.21, 0.48, 0]} scale={[0.17, 0.14, 0.17]} />
       </group>
-      <group name={RIG_NODES.head} position={[0, 0.98, 0]}>
-        <Part geometry={GEO.sphere} material={materials.cloth} scale={[0.21, 0.23, 0.21]} />
-        <Part geometry={GEO.coneFaceted} material={materials.steel} position={[0, 0.14, 0]} scale={[0.22, 0.22, 0.22]} />
-        {[-1, 1].map((side) => (
-          <Part
-            key={side}
-            geometry={GEO.coneFaceted}
-            material={materials.gold}
-            position={[side * 0.16, 0.1, -0.02]}
-            rotation={[0, 0, side * 0.9]}
-            scale={[0.09, 0.22, 0.09]}
-          />
-        ))}
-        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.02, 0.155]} scale={[0.07, 0.02, 0.02]} />
+      <group name={RIG_NODES.head} position={[0, 0.94, 0]}>
+        <Part geometry={GEO.sphereDetail} material={materials.cloth} scale={[0.36, 0.4, 0.36]} />
+        <Part geometry={GEO.crownBand} material={materials.gold} position={[0, 0.17, 0]} />
+        {Array.from({ length: 8 }, (_, index) => {
+          const angle = (index / 8) * Math.PI * 2;
+          return (
+            <Part
+              key={`spike-${index}`}
+              geometry={GEO.pyramid}
+              material={materials.gold}
+              position={[Math.sin(angle) * 0.2, 0.33, Math.cos(angle) * 0.2]}
+              rotation={[Math.cos(angle) * 0.16, -angle, -Math.sin(angle) * 0.16]}
+              scale={[0.075, 0.2, 0.075]}
+            />
+          );
+        })}
+        <Part geometry={GEO.sphere} material={materials.crystal} position={[0, 0.2, 0.19]} scale={[0.05, 0.05, 0.05]} />
+        <Part geometry={GEO.sphereDetail} material={materials.eye} position={[0.09, 0.02, 0.17]} scale={[0.035, 0.035, 0.035]} />
+        <Part geometry={GEO.sphereDetail} material={materials.eye} position={[-0.09, 0.02, 0.17]} scale={[0.035, 0.035, 0.035]} />
       </group>
-      <group name={RIG_NODES.rightArm} position={[0.24, 0.84, 0.04]} rotation={[0.1, 0, -0.35]}>
-        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.08, 0]} scale={[0.11, 0.12, 0.11]} />
-        <group name={RIG_NODES.weapon} position={[0.05, -0.1, 0.05]} rotation={[Math.PI / 2 - 0.35, 0, 0]}>
-          <Part geometry={GEO.box} material={materials.leather} scale={[0.045, 0.24, 0.045]} />
-          <Part geometry={GEO.box} material={materials.steel} position={[0, 0.52, 0]} scale={[0.09, 0.9, 0.026]} />
-          <Part geometry={GEO.box} material={materials.gold} position={[0, 0.16, 0]} scale={[0.28, 0.05, 0.06]} />
-          <Part geometry={GEO.box} material={materials.rune} position={[0, 0.52, 0.016]} scale={[0.02, 0.78, 0.004]} />
+      <group name={RIG_NODES.rightArm} position={[0.24, 0.86, 0.06]} rotation={[0.1, 0, -0.28]}>
+        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.07, 0]} scale={[0.11, 0.12, 0.11]} />
+        <group name={RIG_NODES.weapon} position={[0.03, -0.02, 0.05]} rotation={[0.1, 0, 0.05]}>
+          <Part geometry={GEO.cylinderSlim} material={materials.gold} scale={[0.05, 1.05, 0.05]} />
+          <Part geometry={GEO.sphere} material={materials.crystal} position={[0, 0.52, 0]} scale={[0.17, 0.17, 0.17]} />
+          <Part geometry={GEO.crossSmall} material={materials.gold} position={[0, 0.68, 0]} scale={[0.9, 0.9, 0.9]} />
         </group>
       </group>
-      <group name={RIG_NODES.leftArm} position={[-0.24, 0.84, 0.04]} rotation={[0.2, 0, 0.3]}>
-        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.08, 0]} scale={[0.11, 0.12, 0.11]} />
-        <Part geometry={GEO.shield} material={materials.gold} position={[-0.04, -0.2, 0.1]} rotation={[0, 0.3, 0.1]} scale={[0.3, 0.3, 0.3]} />
+      <group name={RIG_NODES.leftArm} position={[-0.24, 0.86, 0.06]} rotation={[0.16, 0, 0.26]}>
+        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.07, 0]} scale={[0.11, 0.12, 0.11]} />
+        <group name={RIG_NODES.shield} position={[-0.02, -0.16, 0.1]} rotation={[0.3, 0.3, 0.1]}>
+          <Part geometry={GEO.blade} material={materials.steel} rotation={[0, 0, Math.PI / 2]} scale={[0.55, 0.55, 0.55]} />
+          <Part geometry={GEO.swordGuard} material={materials.gold} />
+        </group>
       </group>
     </group>
   );
 }
 
 function King({ materials }: RigProps): JSX.Element {
+  const arches = useMemo(
+    () =>
+      Array.from({ length: 4 }, (_, index) => {
+        const angle = (index / 4) * Math.PI * 2;
+        return {
+          position: [Math.sin(angle) * 0.15, 0.24, Math.cos(angle) * 0.15] as Vec3,
+          rotation: [0.16, -angle, 0] as Vec3,
+        };
+      }),
+    [],
+  );
+
   return (
     <group name={RIG_NODES.root}>
-      <group name={RIG_NODES.base}>
-        <Part geometry={GEO.plinth} material={materials.steelDark} scale={[1.04, 1.1, 1.04]} receiveShadow />
-        <RuneCollar materials={materials} radius={0.36} y={0.22} />
+      <StauntonBase materials={materials} radius={1.04} gold />
+      <group name={RIG_NODES.cape} position={[0, 0.64, -0.22]} rotation={[0.16, 0, 0]}>
+        <Part geometry={GEO.cape} material={materials.cape} scale={[1, 1.16, 1]} />
       </group>
-      <group name={RIG_NODES.cape} position={[0, 0.68, -0.2]} rotation={[0.1, 0, 0]}>
-        <Part geometry={GEO.cape} material={materials.cape} scale={[1.02, 1.15, 1]} />
+      <group name={RIG_NODES.torso} position={[0, 0.2, 0]}>
+        <Part geometry={GEO.robe} material={materials.steel} scale={[0.98, 1.4, 0.98]} />
+        <Part geometry={GEO.box} material={materials.steelDark} position={[0, 0.34, 0.2]} scale={[0.32, 0.32, 0.08]} />
+        <Part geometry={GEO.crossSmall} material={materials.gold} position={[0, 0.36, 0.25]} scale={[1.1, 1.1, 1.1]} />
+        <Part geometry={GEO.bead} material={materials.gold} position={[0, 0.56, 0]} scale={[0.78, 1, 0.78]} />
+        <Part geometry={GEO.sphere} material={materials.steel} position={[0.23, 0.5, 0]} scale={[0.18, 0.15, 0.18]} />
+        <Part geometry={GEO.sphere} material={materials.steel} position={[-0.23, 0.5, 0]} scale={[0.18, 0.15, 0.18]} />
       </group>
-      <group name={RIG_NODES.torso} position={[0, 0.28, 0]}>
-        <Part geometry={GEO.cylinderTaperStrong} material={materials.steel} position={[0, 0.4, 0]} scale={[0.6, 0.78, 0.6]} />
-        <Part geometry={GEO.cylinderTaper} material={materials.gold} position={[0, 0.7, 0]} scale={[0.4, 0.22, 0.4]} />
-        <Part geometry={GEO.torus} material={materials.gold} position={[0, 0.32, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.48, 0.48, 0.14]} />
-        <Part geometry={GEO.box} material={materials.gold} position={[0, 0.5, 0.24]} scale={[0.22, 0.26, 0.08]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.5, 0.285]} scale={[0.1, 0.14, 0.02]} />
-        <Part geometry={GEO.sphere} material={materials.steel} position={[0.22, 0.64, 0]} scale={[0.22, 0.18, 0.22]} />
-        <Part geometry={GEO.sphere} material={materials.steel} position={[-0.22, 0.64, 0]} scale={[0.22, 0.18, 0.22]} />
+      <group name={RIG_NODES.head} position={[0, 1.0, 0]}>
+        <Part geometry={GEO.sphereDetail} material={materials.cloth} scale={[0.36, 0.4, 0.36]} />
+        <Part geometry={GEO.crownBandTall} material={materials.gold} position={[0, 0.16, 0]} />
+        {arches.map((arch, index) => (
+          <Part
+            key={`arch-${index}`}
+            geometry={GEO.crownArch}
+            material={materials.gold}
+            position={arch.position}
+            rotation={arch.rotation}
+            scale={[1.05, 1.15, 1.05]}
+          />
+        ))}
+        <Part geometry={GEO.cross} material={materials.gold} position={[0, 0.44, 0]} scale={[1, 1, 1]} />
+        <Part geometry={GEO.sphere} material={materials.crystal} position={[0, 0.19, 0.2]} scale={[0.055, 0.055, 0.055]} />
+        <Part geometry={GEO.sphereDetail} material={materials.eye} position={[0.09, 0.02, 0.18]} scale={[0.035, 0.035, 0.035]} />
+        <Part geometry={GEO.sphereDetail} material={materials.eye} position={[-0.09, 0.02, 0.18]} scale={[0.035, 0.035, 0.035]} />
       </group>
-      <group name={RIG_NODES.head} position={[0, 1.08, 0]}>
-        <Part geometry={GEO.sphere} material={materials.cloth} scale={[0.22, 0.24, 0.22]} />
-        <Part geometry={GEO.crown} material={materials.gold} position={[0, 0.19, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.34, 0.34, 0.5]} />
-        <Part geometry={GEO.torusThin} material={materials.rune} position={[0, 0.13, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[0.34, 0.34, 0.34]} />
-        <Part geometry={GEO.box} material={materials.rune} position={[0, 0.03, 0.165]} scale={[0.08, 0.02, 0.02]} />
-      </group>
-      <group name={RIG_NODES.rightArm} position={[0.26, 0.92, 0.04]} rotation={[0.08, 0, -0.3]}>
-        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.1, 0]} scale={[0.12, 0.13, 0.12]} />
-        <group name={RIG_NODES.weapon} position={[0.05, -0.12, 0.06]} rotation={[Math.PI / 2 - 0.25, 0, 0]}>
-          <Part geometry={GEO.box} material={materials.leather} scale={[0.05, 0.28, 0.05]} />
-          <Part geometry={GEO.box} material={materials.steel} position={[0, 0.6, 0]} scale={[0.1, 1.05, 0.03]} />
-          <Part geometry={GEO.box} material={materials.gold} position={[0, 0.2, 0]} scale={[0.32, 0.06, 0.07]} />
-          <Part geometry={GEO.sphere} material={materials.gold} position={[0, 0.02, 0]} scale={[0.09, 0.09, 0.09]} />
+      <group name={RIG_NODES.rightArm} position={[0.24, 0.9, 0.08]} rotation={[0.28, 0, -0.2]}>
+        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.07, 0]} scale={[0.12, 0.13, 0.12]} />
+        <group name={RIG_NODES.weapon} position={[0.02, -0.06, 0.12]} rotation={[0.16, 0, 0]}>
+          <Part geometry={GEO.cylinderSlim} material={materials.leather} position={[0, 0.18, 0]} scale={[0.045, 0.3, 0.045]} />
+          <Part geometry={GEO.swordGuard} material={materials.gold} position={[0, 0.34, 0]} />
+          <Part geometry={GEO.blade} material={materials.steel} position={[0, -0.36, 0]} rotation={[0, 0, Math.PI]} scale={[1.1, 1.05, 1.1]} />
+          <Part geometry={GEO.sphere} material={materials.gold} position={[0, 0.03, 0]} scale={[0.08, 0.08, 0.08]} />
         </group>
       </group>
-      <group name={RIG_NODES.leftArm} position={[-0.26, 0.92, 0.04]} rotation={[0.16, 0, 0.28]}>
-        <Part geometry={GEO.capsule} material={materials.steel} position={[0, -0.1, 0]} scale={[0.12, 0.13, 0.12]} />
-        <Part geometry={GEO.shield} material={materials.steelDark} position={[-0.04, -0.24, 0.12]} rotation={[0, 0.25, 0.06]} scale={[0.34, 0.34, 0.34]} />
-        <Part geometry={GEO.torusThin} material={materials.gold} position={[-0.04, -0.24, 0.16]} rotation={[0, 0.25, 0.06]} scale={[0.1, 0.1, 0.1]} />
+      <group name={RIG_NODES.leftArm} position={[-0.26, 0.88, 0.06]} rotation={[0.2, 0, 0.24]}>
+        <Part geometry={GEO.capsule} material={materials.cloth} position={[0, -0.07, 0]} scale={[0.12, 0.13, 0.12]} />
+        <group name={RIG_NODES.shield} position={[-0.02, -0.14, 0.12]}>
+          <Part geometry={GEO.sphere} material={materials.gold} scale={[0.2, 0.2, 0.2]} />
+          <Part geometry={GEO.crossSmall} material={materials.crystal} position={[0, 0, 0.12]} scale={[0.7, 0.7, 0.7]} />
+        </group>
       </group>
     </group>
   );
@@ -327,10 +415,32 @@ export interface Piece3DProps {
   ghostId?: string;
 }
 
+function Emblem({
+  type,
+  color,
+  accent,
+  height,
+}: {
+  type: PieceType;
+  color: 'w' | 'b';
+  accent: string;
+  height: number;
+}): JSX.Element {
+  const texture = useMemo(() => createEmblemTexture(PIECE_GLYPHS[color][type], accent), [color, type, accent]);
+  return (
+    <sprite name="piece-emblem" position={[0, height + 0.2, 0]} scale={[0.5, 0.5, 1]}>
+      <spriteMaterial map={texture} transparent depthWrite={false} depthTest={false} toneMapped={false} />
+    </sprite>
+  );
+}
+
 export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element {
   const materials = useMemo(() => materialsForColor(piece.color), [piece.color]);
   const Builder = BUILDERS[piece.type];
   const rootRef = useRef<THREE.Group>(null);
+  const clipRef = useRef<ClipPlayback | null>(null);
+  const hasModel = useModelAvailable(piece.type);
+  const showEmblems = useGameStore((state) => state.showEmblems);
   const position = useMemo(
     () => squareToWorld(ghostId ? piece.square : resolveMountSquare(piece.square)),
     [piece.square, ghostId],
@@ -338,10 +448,18 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
   const rotation = piece.color === 'b' ? Math.PI : 0;
   const scale = pieceScale(piece.type) * 0.82;
   const lift = selected ? 0.06 : 0;
+  const accent = piece.color === 'w' ? '#f0d68f' : '#ff8c6a';
+
+  const handleClip = useCallback((play: ClipPlayback) => {
+    clipRef.current = play;
+  }, []);
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    root.userData.playClip = (name: Parameters<ClipPlayback>[0]) => {
+      clipRef.current?.(name);
+    };
     const handle = createPieceHandle({
       square: piece.square,
       color: piece.color,
@@ -360,7 +478,10 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
       rotation={[0, rotation, 0]}
       scale={scale}
     >
-      <Builder materials={materials} />
+      {hasModel ? <ModelPiece type={piece.type} onReady={handleClip} /> : <Builder materials={materials} />}
+      {showEmblems ? (
+        <Emblem type={piece.type} color={piece.color} accent={accent} height={PIECE_TOP[piece.type]} />
+      ) : null}
     </group>
   );
 }

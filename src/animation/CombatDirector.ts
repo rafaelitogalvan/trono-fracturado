@@ -20,11 +20,20 @@ import type {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+function shortestAngle(from: number, to: number): number {
+  const delta = (((to - from + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return delta;
+}
+
 export interface NodeBase {
   position: THREE.Vector3;
   rotation: THREE.Euler;
   scale: THREE.Vector3;
 }
+
+export type ClipName = 'idle' | 'walk' | 'attack' | 'hit' | 'death';
+
+export type ClipPlayback = (name: ClipName) => void;
 
 export interface PieceHandle {
   square: BoardSquare;
@@ -36,6 +45,7 @@ export interface PieceHandle {
   baseScale: THREE.Vector3;
   home: THREE.Vector3;
   homeRotationY: number;
+  playClip: ClipPlayback | null;
 }
 
 export interface PieceHandleInput {
@@ -80,6 +90,9 @@ export function createPieceHandle(input: PieceHandleInput): PieceHandle {
     bases.set(node, base);
   }
 
+  const clipHost = input.root.userData as { playClip?: unknown };
+  const playClip = typeof clipHost.playClip === 'function' ? (clipHost.playClip as ClipPlayback) : null;
+
   return {
     square: input.square,
     color: input.color,
@@ -90,6 +103,7 @@ export function createPieceHandle(input: PieceHandleInput): PieceHandle {
     baseScale: input.root.scale.clone(),
     home: worldOf(input.square),
     homeRotationY: input.homeRotationY,
+    playClip,
   };
 }
 
@@ -253,6 +267,7 @@ export class CombatDirector {
     handle.root.position.copy(handle.home);
     handle.root.rotation.set(0, handle.homeRotationY, 0);
     handle.root.scale.copy(handle.baseScale);
+    this.playClip(handle, 'idle');
     for (const [node, base] of handle.bases) {
       node.position.copy(base.position);
       node.rotation.copy(base.rotation);
@@ -279,7 +294,10 @@ export class CombatDirector {
     switch (event.kind) {
       case 'traverse': {
         const handle = this.pieces.get(event.to) ?? this.pieces.get(event.from);
-        if (handle) this.touch(run, handle);
+        if (handle) {
+          this.touch(run, handle);
+          this.playClip(handle, 'walk');
+        }
         break;
       }
       case 'duel': {
@@ -324,23 +342,34 @@ export class CombatDirector {
     run.ghosts.push(id);
   }
 
+  private duelAxis(event: DuelEvent): { direction: THREE.Vector3; distance: number; facing: number } {
+    const from = worldOf(event.attacker.square);
+    const to = worldOf(event.defenderSquare);
+    const raw = new THREE.Vector3().subVectors(to, from);
+    const distance = raw.length();
+    const direction = distance > 0.0001 ? raw.clone().normalize() : new THREE.Vector3(0, 0, -1);
+    return { direction, distance, facing: Math.atan2(direction.x, direction.z) };
+  }
+
+  private contactPoint(event: DuelEvent): THREE.Vector3 {
+    const { direction } = this.duelAxis(event);
+    return worldOf(event.defenderSquare).addScaledVector(direction, -0.44).setY(0.62);
+  }
+
   private frameDuel(run: RunningEvent, event: DuelEvent): void {
-    const attacker = worldOf(event.attacker.square);
-    const defender = worldOf(event.defenderSquare);
-    const direction = new THREE.Vector3().subVectors(defender, attacker);
+    const { direction } = this.duelAxis(event);
+    const contact = this.contactPoint(event);
     const side = new THREE.Vector3().crossVectors(direction, UP);
     if (side.lengthSq() < 0.0001) side.set(1, 0, 0);
     side.normalize();
 
-    const position = attacker
+    const position = contact
       .clone()
-      .lerp(defender, 0.5)
-      .addScaledVector(side, 2.5)
-      .add(new THREE.Vector3(0, 1.05, 0))
-      .addScaledVector(direction.clone().normalize(), -1.1);
-    const target = attacker.clone().lerp(defender, 0.5).setY(0.52);
+      .addScaledVector(side, 2.3)
+      .addScaledVector(direction, -1.4)
+      .add(new THREE.Vector3(0, 0.58, 0));
 
-    run.shot = { position, target, fov: 34, damping: 4.6 };
+    run.shot = { position, target: contact.clone().setY(0.5), fov: 33, damping: 4.4 };
     cameraDirective.setShot(run.shot);
   }
 
@@ -425,26 +454,42 @@ export class CombatDirector {
     const t = run.elapsed;
     const impactMs = event.impactMs;
     const hitStopEnd = impactMs + event.hitStopMs;
+    const { direction, distance, facing } = this.duelAxis(event);
     const start = worldOf(event.attacker.square);
-    const end = worldOf(event.attackerTarget);
+    const defenderHome = worldOf(event.defenderSquare);
+    const strikeDistance = Math.min(0.72, Math.max(0.46, distance * 0.52));
+    const faceToFace = defenderHome.clone().addScaledVector(direction, -strikeDistance);
+    const ghostFacing = Math.atan2(-direction.x, -direction.z);
+
+    if (ghost && t < hitStopEnd) {
+      ghost.root.rotation.y = ghostFacing;
+      ghost.root.position.copy(defenderHome);
+      this.playClip(ghost, 'hit');
+    }
 
     if (t >= impactMs) {
       if (!run.fired.has('impact')) {
         run.fired.add('impact');
-        this.applyImpact(event);
+        this.applyImpact(event, attacker);
       }
       if (t < hitStopEnd) return;
       this.playAftermath(run, event, attacker, ghost);
       return;
     }
 
-    const windupEnd = Math.max(60, impactMs - 240);
-    const charge = easeInOutCubic(segment(t, event.focusMs * 0.3, impactMs));
+    const windupEnd = Math.max(60, impactMs - 260);
+    const charge = easeInOutCubic(segment(t, event.focusMs * 0.25, windupEnd + 70));
+    const lunge = easeInCubic(segment(t, windupEnd, impactMs));
 
     if (event.choreography !== 'royalTeleport') {
-      attacker.root.position.lerpVectors(start, end, charge);
-      attacker.root.position.y += Math.sin(Math.PI * clamp01(charge)) * 0.05;
+      attacker.root.position.lerpVectors(start, faceToFace, charge);
+      attacker.root.position.addScaledVector(direction, lunge * 0.18);
+      attacker.root.position.y += Math.sin(Math.PI * clamp01(lunge)) * 0.02;
+      const turn = clamp01(segment(t, 0, event.focusMs * 0.72));
+      attacker.root.rotation.y = attacker.homeRotationY + shortestAngle(attacker.homeRotationY, facing) * turn;
     }
+
+    if (t >= windupEnd * 0.55) this.playClip(attacker, 'attack');
 
     switch (event.choreography) {
       case 'cleave': {
@@ -464,7 +509,7 @@ export class CombatDirector {
         break;
       }
       case 'royalTeleport': {
-        this.playRoyalTeleport(run, attacker, event, t, start, end, windupEnd);
+        this.playRoyalTeleport(run, attacker, event, t, start, faceToFace, windupEnd);
         break;
       }
       default:
@@ -483,19 +528,21 @@ export class CombatDirector {
   ): void {
     if (t < windupEnd) {
       const w = easeOutCubic(segment(t, 0, windupEnd));
-      this.rotate(attacker, RIG_NODES.torso, -0.18 * w, 0.32 * w, 0);
-      this.rotate(attacker, RIG_NODES.rightArm, -1.9 * w, 0, -0.22 * w);
-      this.rotate(attacker, RIG_NODES.leftArm, 0.35 * w, 0, 0.18 * w);
+      this.rotate(attacker, RIG_NODES.torso, -0.26 * w, 0.36 * w, 0);
+      this.rotate(attacker, RIG_NODES.head, 0.1 * w, -0.14 * w, 0);
+      this.rotate(attacker, RIG_NODES.rightArm, -2.05 * w, 0, -0.26 * w);
+      this.rotate(attacker, RIG_NODES.leftArm, 0.42 * w, 0, 0.2 * w);
       return;
     }
     const s = easeInCubic(segment(t, windupEnd, event.impactMs));
-    this.rotate(attacker, RIG_NODES.torso, -0.18 + 0.52 * s, 0.32, 0);
-    this.rotate(attacker, RIG_NODES.rightArm, -1.9 + 3.05 * s, 0, -0.22 + 0.28 * s);
-    this.rotate(attacker, RIG_NODES.leftArm, 0.35 - 0.5 * s, 0, 0.18);
+    this.rotate(attacker, RIG_NODES.torso, -0.26 + 0.6 * s, 0.36 - 0.26 * s, 0);
+    this.rotate(attacker, RIG_NODES.head, 0.1 - 0.18 * s, -0.14 + 0.12 * s, 0);
+    this.rotate(attacker, RIG_NODES.rightArm, -2.05 + 3.3 * s, 0, -0.26 + 0.32 * s);
+    this.rotate(attacker, RIG_NODES.leftArm, 0.42 - 0.58 * s, 0, 0.2);
     if (s > 0.12 && !run.fired.has('trail')) {
       run.fired.add('trail');
       const blade = this.nodeWorldPosition(attacker, RIG_NODES.weapon);
-      this.effects?.emitTrail(blade, worldOf(event.defenderSquare), 0xffe6a8);
+      this.effects?.emitTrail(blade, this.contactPoint(event), 0xffe6a8);
     }
   }
 
@@ -589,10 +636,25 @@ export class CombatDirector {
     this.rotate(attacker, RIG_NODES.torso, 0, 0.4 * spin, 0);
   }
 
-  private applyImpact(event: DuelEvent): void {
+  private applyImpact(event: DuelEvent, attacker?: PieceHandle): void {
     const point = worldOf(event.defenderSquare).setY(0.55);
+    const contact = this.contactPoint(event);
     const warmth = event.attacker.color === 'w' ? 0xffd98a : 0xff6a3d;
-    this.effects?.flash(point, warmth, 20);
+    if (attacker) {
+      const blade = this.nodeWorldPosition(attacker, RIG_NODES.weapon);
+      const clash = contact.clone().lerp(blade, 0.45);
+      this.effects?.flash(clash, 0xfff1c2, 14);
+      this.effects?.emitDebris(clash, {
+        count: Math.max(20, Math.round(event.debrisBurst * 0.6)),
+        color: 0xfff1c2,
+        speed: 3,
+        size: 0.05,
+        life: 0.5,
+        lift: 1,
+      });
+      this.effects?.emitTrail(blade, contact, 0xffe6a8);
+    }
+    this.effects?.flash(point, warmth, 16);
     this.effects?.emitDebris(point, {
       count: event.debrisBurst,
       color: warmth,
@@ -600,7 +662,7 @@ export class CombatDirector {
       size: 0.1,
       life: 1.15,
     });
-    this.effects?.emitShockwave(point, warmth, event.choreography === 'siegeShot' ? 2.3 : 1.35);
+    this.effects?.emitShockwave(contact, warmth, event.choreography === 'siegeShot' ? 2.3 : 1.35);
     cameraDirective.addShake(event.cameraShake);
     if (event.choreography === 'siegeShot' || event.choreography === 'royalTeleport') {
       this.effects?.emitDust(point.clone().setY(0.1), 14);
@@ -613,23 +675,43 @@ export class CombatDirector {
     attacker: PieceHandle,
     ghost: PieceHandle | undefined,
   ): void {
-    const fall = smoothstep(segment(run.elapsed, event.impactMs + event.hitStopMs, run.duration));
+    const startMs = event.impactMs + event.hitStopMs;
+    const { direction, distance } = this.duelAxis(event);
+    const defenderHome = worldOf(event.defenderSquare);
+    const strikeDistance = Math.min(0.72, Math.max(0.46, distance * 0.52));
+    const fall = smoothstep(segment(run.elapsed, startMs, run.duration));
+
     if (ghost) {
-      ghost.root.rotation.z = fall * 1.35;
-      ghost.root.rotation.x = fall * 0.22;
-      ghost.root.position.y -= fall * 0.32;
-      ghost.root.scale.setScalar(Math.max(0.001, 1 - fall * 0.9));
-      if (fall > 0.35 && !run.fired.has('crumble')) {
+      const recoil = easeOutCubic(segment(run.elapsed, startMs, startMs + 220)) * (1 - fall * 0.5);
+      const dissolve = clamp01((fall - 0.62) / 0.38);
+      ghost.root.position.copy(defenderHome).addScaledVector(direction, -recoil * 0.22);
+      ghost.root.position.y = PIECE_Y - fall * 0.3;
+      ghost.root.rotation.x = -fall * 1.42;
+      ghost.root.rotation.z = fall * 0.24;
+      ghost.root.scale.setScalar(Math.max(0.001, 1 - dissolve * 0.9));
+      if (fall > 0.3 && !run.fired.has('death')) {
+        run.fired.add('death');
+        this.playClip(ghost, 'death');
+        this.effects?.emitDust(ghost.root.position.clone().setY(0.12), 10);
+      }
+      if (fall > 0.55 && !run.fired.has('crumble')) {
         run.fired.add('crumble');
-        this.effects?.emitDebris(
-          this.scratch.copy(ghost.root.position).setY(0.3),
-          { count: 26, color: 0x8a8a96, speed: 1.8, size: 0.08, life: 0.8 },
-        );
+        this.effects?.emitDebris(ghost.root.position.clone().setY(0.24), {
+          count: 26,
+          color: 0x8a8a96,
+          speed: 1.8,
+          size: 0.08,
+          life: 0.8,
+        });
       }
     }
-    const recover = easeOutCubic(segment(run.elapsed, event.impactMs + event.hitStopMs, run.duration));
-    this.rotate(attacker, RIG_NODES.rightArm, 1.05 - 1.05 * recover, 0, 0.06);
-    this.rotate(attacker, RIG_NODES.torso, 0.3 - 0.3 * recover, 0.32 - 0.32 * recover, 0);
+
+    const recover = easeOutCubic(segment(run.elapsed, startMs, run.duration));
+    const faceToFace = defenderHome.clone().addScaledVector(direction, -strikeDistance);
+    attacker.root.position.lerpVectors(faceToFace, attacker.home, recover);
+    this.rotate(attacker, RIG_NODES.rightArm, 1.25 - 1.25 * recover, 0, 0.06);
+    this.rotate(attacker, RIG_NODES.torso, 0.34 - 0.34 * recover, 0.36 - 0.36 * recover, 0);
+    this.rotate(attacker, RIG_NODES.head, -0.08 + 0.08 * recover, -0.02 + 0.02 * recover, 0);
     if (run.elapsed > run.duration - 380) cameraDirective.clearShot();
   }
 
@@ -729,6 +811,10 @@ export class CombatDirector {
       piece.root.position.y = PIECE_Y + Math.sin(p * Math.PI) * 0.24;
       piece.root.scale.copy(piece.baseScale).multiplyScalar(1 + Math.sin(p * Math.PI) * 0.06);
     }
+  }
+
+  private playClip(handle: PieceHandle | undefined, name: ClipName): void {
+    handle?.playClip?.(name);
   }
 
   private rotate(handle: PieceHandle, nodeName: string, dx: number, dy: number, dz: number): void {

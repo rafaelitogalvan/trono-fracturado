@@ -172,3 +172,102 @@ describe('engine3d · combate conectado al store', () => {
     expect(attacker).toBeDefined();
   });
 });
+
+describe('engine3d · marco del tablero sin recortes', () => {
+  beforeEach(() => {
+    useGameStore.getState().newGame({ playerColor: 'w', difficulty: 'escudero' });
+    useGameStore.setState({ showEmblems: false });
+  });
+
+  it('rebaja el muro frontal por debajo de la superficie de las losas', async () => {
+    const renderer = await mountBoard();
+    const front = renderer.scene.find((node) => node.props.name === 'frame-wall-front');
+    const back = renderer.scene.find((node) => node.props.name === 'frame-wall-back');
+    const frontPosition = front.props.position as [number, number, number];
+    const frontScale = front.props.scale as [number, number, number];
+    const backScale = back.props.scale as [number, number, number];
+
+    expect(frontScale[1]).toBeLessThan(backScale[1]);
+    expect(frontPosition[1] + frontScale[1] / 2).toBeLessThan(0);
+    expect(backScale[1]).toBeGreaterThan(0.4);
+    await renderer.unmount();
+  });
+
+  it('elimina las almenas de la fila frontal', async () => {
+    const renderer = await mountBoard();
+    const merlons = renderer.scene.findAll((node) => node.props.name === 'frame-merlon');
+    expect(merlons.length).toBeGreaterThan(0);
+    for (const merlon of merlons) {
+      const position = merlon.props.position as [number, number, number];
+      expect(Math.abs(position[2] - 4.7)).toBeGreaterThan(0.2);
+      expect(position[1]).toBeLessThan(0.35);
+    }
+    await renderer.unmount();
+  });
+});
+
+describe('engine3d · siluetas esculpidas sin anillos emisivos', () => {
+  beforeEach(() => {
+    useGameStore.getState().newGame({ playerColor: 'w', difficulty: 'escudero' });
+    useGameStore.setState({ showEmblems: false });
+  });
+
+  it('no usa toros ni aros rúnicos en ninguna pieza', async () => {
+    const renderer = await mountBoard();
+    const pieces = renderer.scene.findAll((node) => named(node as never, 'piece-'));
+    expect(pieces).toHaveLength(32);
+    for (const piece of pieces) {
+      const rings = piece.findAll((node) => {
+        const instance = node.instance as THREE.Mesh | undefined;
+        const type = instance?.geometry?.type ?? '';
+        return type === 'TorusGeometry' || type === 'RingGeometry';
+      });
+      expect(rings.length, `${String(piece.props.name)} conserva aros`).toBe(0);
+    }
+    await renderer.unmount();
+  });
+
+  it('da a cada clase una silueta distinta desde arriba', async () => {
+    const renderer = await mountBoard();
+    const squares: Record<string, string> = { p: 'a2', n: 'b1', b: 'c1', r: 'a1', q: 'd1', k: 'e1' };
+    const metrics = new Map<string, { width: number; depth: number; height: number }>();
+    for (const [type, square] of Object.entries(squares)) {
+      const piece = renderer.scene.find((node) => node.props.name === `piece-w-${type}-${square}`);
+      const object = piece.instance as THREE.Object3D;
+      object.updateWorldMatrix(true, true);
+      const box = new THREE.Box3().setFromObject(object);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      metrics.set(type, { width: size.x, depth: size.z, height: size.y });
+    }
+
+    const pawn = metrics.get('p');
+    const knight = metrics.get('n');
+    const rook = metrics.get('r');
+    const king = metrics.get('k');
+    if (!pawn || !knight || !rook || !king) throw new Error('faltan métricas');
+
+    expect(knight.depth).toBeGreaterThan(knight.width);
+    expect(rook.width).toBeGreaterThan(pawn.width);
+    expect(king.height).toBeGreaterThan(pawn.height + 0.2);
+    const heights = [...metrics.values()].map((entry) => entry.height.toFixed(2));
+    expect(new Set(heights).size).toBe(6);
+    await renderer.unmount();
+  });
+
+  it('muestra emblemas flotantes sólo cuando se activan', async () => {
+    const plain = await mountBoard();
+    expect(plain.scene.findAll((node) => node.props.name === 'piece-emblem')).toHaveLength(0);
+    await plain.unmount();
+
+    useGameStore.setState({ showEmblems: true });
+    const renderer = await mountBoard();
+    const emblems = renderer.scene.findAll((node) => node.props.name === 'piece-emblem');
+    expect(emblems).toHaveLength(32);
+    const sprite = emblems[0];
+    const position = sprite.props.position as [number, number, number];
+    expect(position[1]).toBeGreaterThan(0.8);
+    await renderer.unmount();
+    useGameStore.setState({ showEmblems: false });
+  });
+});

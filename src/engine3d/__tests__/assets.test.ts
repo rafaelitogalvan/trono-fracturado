@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { GEO, pieceHeight } from '../geometry';
+import { GEO, PIECE_TOP, pieceHeight } from '../geometry';
 import { getArenaMaterials, getFactionMaterials, materialsForColor } from '../materials';
 import {
   createEmberSprite,
+  createEmblemTexture,
   createFlameTexture,
   createMarbleTextures,
   createObsidianTextures,
@@ -25,6 +26,17 @@ describe('engine3d · geometrías compartidas', () => {
       expect(sphere?.radius ?? 0).toBeGreaterThan(0);
       expect(sphere?.radius ?? 0).toBeLessThan(20);
     }
+  });
+
+  it('declara la altura de la cúspide de cada pieza para los emblemas', () => {
+    const types = ['p', 'n', 'b', 'r', 'q', 'k'] as const;
+    for (const type of types) {
+      expect(PIECE_TOP[type]).toBeGreaterThan(0.9);
+      expect(PIECE_TOP[type]).toBeLessThan(2);
+    }
+    expect(PIECE_TOP.k).toBeGreaterThan(PIECE_TOP.q);
+    expect(PIECE_TOP.q).toBeGreaterThan(PIECE_TOP.p);
+    expect(PIECE_TOP.n).toBeGreaterThan(PIECE_TOP.r);
   });
 
   it('proporciona malla para cada clase de pieza', () => {
@@ -96,6 +108,14 @@ describe('engine3d · texturas procedurales', () => {
     expect(createStoneTextures().albedo).toBeTruthy();
     expect(createFlameTexture()).toBeTruthy();
     expect(createEmberSprite()).toBeTruthy();
+  });
+
+  it('genera el emblema táctico y lo reutiliza', () => {
+    const emblem = createEmblemTexture('♞', '#f0d68f');
+    expect(emblem).toBeTruthy();
+    expect(emblem.image).toBeTruthy();
+    expect(createEmblemTexture('♞', '#f0d68f')).toBe(emblem);
+    expect(createEmblemTexture('♜', '#f0d68f')).not.toBe(emblem);
   });
 
   it('no lanza sin DOM (renderizado del servidor)', () => {

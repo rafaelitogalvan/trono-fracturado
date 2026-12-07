@@ -317,3 +317,48 @@ export function createFlameTexture(): THREE.Texture {
   texture.needsUpdate = true;
   return texture;
 }
+
+const emblemCache = new Map<string, THREE.Texture>();
+
+export function createEmblemTexture(glyph: string, accent: string): THREE.Texture {
+  const key = `${glyph}-${accent}`;
+  const cached = emblemCache.get(key);
+  if (cached) return cached;
+  const canvas = createProceduralCanvas(128);
+  if (!canvas) {
+    const fallback = fallbackTexture(210);
+    emblemCache.set(key, fallback);
+    return fallback;
+  }
+  const { canvas: element, context } = canvas;
+  context.clearRect(0, 0, 128, 128);
+  context.beginPath();
+  context.moveTo(22, 6);
+  context.lineTo(106, 6);
+  context.quadraticCurveTo(122, 6, 122, 22);
+  context.lineTo(122, 106);
+  context.quadraticCurveTo(122, 122, 106, 122);
+  context.lineTo(22, 122);
+  context.quadraticCurveTo(6, 122, 6, 106);
+  context.lineTo(6, 22);
+  context.quadraticCurveTo(6, 6, 22, 6);
+  context.closePath();
+  context.fillStyle = 'rgba(10, 8, 13, 0.82)';
+  context.fill();
+  context.lineWidth = 4;
+  context.strokeStyle = accent;
+  context.stroke();
+  context.font = 'bold 80px "Cinzel", "Playfair Display", Georgia, serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillStyle = accent;
+  context.fillText(glyph, 64, 68);
+  const texture = new THREE.CanvasTexture(element);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  emblemCache.set(key, texture);
+  return texture;
+}

@@ -41,6 +41,8 @@ export function BattlePanel(): JSX.Element {
   const rematch = useGameStore((state) => state.rematch);
   const skipCinematics = useGameStore((state) => state.skipCinematics);
   const hint = useGameStore((state) => state.hint);
+  const showEmblems = useGameStore((state) => state.showEmblems);
+  const toggleEmblems = useGameStore((state) => state.toggleEmblems);
   const [advice, setAdvice] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(true);
 
@@ -101,6 +103,14 @@ export function BattlePanel(): JSX.Element {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className={`ghost-button panel-toggle-button ${showEmblems ? 'is-active' : ''}`}
+          onClick={toggleEmblems}
+          aria-pressed={showEmblems}
+        >
+          Emblemas tácticos: {showEmblems ? 'visibles' : 'ocultos'} (E)
+        </button>
       </section>
 
       <section className="panel-block panel-block-grow">

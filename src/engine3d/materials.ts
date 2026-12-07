@@ -42,18 +42,18 @@ function buildFaction(faction: FactionId): FactionMaterials {
       rune: new THREE.MeshStandardMaterial({
         color: '#ffe6a8',
         emissive: new THREE.Color('#ffd98a'),
-        emissiveIntensity: 1.8,
+        emissiveIntensity: 1.25,
         metalness: 0.2,
         roughness: 0.3,
       }),
       crystal: new THREE.MeshStandardMaterial({
         color: '#cfe0ff',
         emissive: new THREE.Color('#8fb4ff'),
-        emissiveIntensity: 2.4,
+        emissiveIntensity: 1.5,
         metalness: 0.1,
         roughness: 0.12,
       }),
-      eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd98a).multiplyScalar(2.4) }),
+      eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd98a).multiplyScalar(1.7) }),
     };
   }
   return {
@@ -79,7 +79,7 @@ function buildFaction(faction: FactionId): FactionMaterials {
       metalness: 0.15,
       roughness: 0.15,
     }),
-    eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5a2b).multiplyScalar(2.6) }),
+    eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5a2b).multiplyScalar(1.9) }),
   };
 }
 
@@ -211,9 +211,9 @@ export function applyCosmeticAccent(faction: FactionId, accent: string | null): 
   const target = new THREE.Color(accent ?? BASE_ACCENT[faction]);
   materials.rune.emissive.copy(target);
   materials.rune.color.copy(target).lerp(new THREE.Color('#ffffff'), 0.25);
-  materials.rune.emissiveIntensity = accent ? 2.5 : 1.8;
+  materials.rune.emissiveIntensity = accent ? 1.7 : 1.25;
   materials.crystal.emissive.copy(target);
-  materials.eye.color.copy(target).multiplyScalar(2.4);
+  materials.eye.color.copy(target).multiplyScalar(1.7);
   materials.rune.needsUpdate = true;
   materials.crystal.needsUpdate = true;
   materials.eye.needsUpdate = true;

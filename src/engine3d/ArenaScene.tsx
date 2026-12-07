@@ -42,14 +42,14 @@ export function ArenaScene(): JSX.Element {
         <CameraRig />
         <EffectComposer multisampling={4}>
           <Bloom
-            intensity={0.72}
-            luminanceThreshold={0.82}
-            luminanceSmoothing={0.22}
+            intensity={0.35}
+            luminanceThreshold={1.1}
+            luminanceSmoothing={0.18}
             mipmapBlur
             kernelSize={KernelSize.LARGE}
             blendFunction={BlendFunction.ADD}
           />
-          <Vignette offset={0.26} darkness={0.82} eskil={false} />
+          <Vignette offset={0.24} darkness={0.72} eskil={false} />
         </EffectComposer>
       </Canvas>
     </div>

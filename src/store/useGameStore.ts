@@ -67,6 +67,7 @@ export interface GameStore {
   banner: string | null;
   battleLog: MoveRecord[];
   ambience: AmbienceId;
+  showEmblems: boolean;
   mission: MissionSpec | null;
   missionOutcome: MissionOutcome | null;
   clock: ClockState;
@@ -88,6 +89,7 @@ export interface GameStore {
   hint: () => BotSearchResult | null;
   loadFen: (fen: string) => void;
   setAmbience: (id: AmbienceId) => void;
+  toggleEmblems: () => void;
   tickClock: (deltaMs: number) => void;
   rematch: () => void;
 }
@@ -171,6 +173,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   banner: null,
   battleLog: [],
   ambience: 'dawn',
+  showEmblems: false,
   mission: null,
   missionOutcome: null,
   clock: createClock('unlimited'),
@@ -320,6 +323,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   },
 
   setAmbience: (id) => set({ ambience: id }),
+
+  toggleEmblems: () => set({ showEmblems: !get().showEmblems }),
 
   tickClock: (deltaMs) => {
     const state = get();
