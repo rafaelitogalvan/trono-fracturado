@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { FactionId, PieceColor } from '../core/types';
+import type { BoardSquare } from '../core/types';
 import {
   createEmberSprite,
   createFlameTexture,
   createMarbleTextures,
-  createObsidianTextures,
+  createSlateTextures,
   createStoneTextures,
+  createWoodTextures,
 } from './textures';
 
 export interface FactionMaterials {
@@ -104,10 +106,16 @@ export function materialsForColor(color: PieceColor): FactionMaterials {
 export interface ArenaMaterials {
   lightTile: THREE.MeshStandardMaterial;
   darkTile: THREE.MeshStandardMaterial;
+  tileVariants: { light: THREE.MeshStandardMaterial[]; dark: THREE.MeshStandardMaterial[] };
   stone: THREE.MeshStandardMaterial;
+  stoneCarved: THREE.MeshStandardMaterial;
   merlon: THREE.MeshStandardMaterial;
   iron: THREE.MeshStandardMaterial;
+  bronze: THREE.MeshStandardMaterial;
   wood: THREE.MeshStandardMaterial;
+  woodRail: THREE.MeshStandardMaterial;
+  coal: THREE.MeshStandardMaterial;
+  emberGlow: THREE.MeshBasicMaterial;
   flame: THREE.MeshBasicMaterial;
   ember: THREE.MeshBasicMaterial;
   goldRing: THREE.MeshBasicMaterial;
@@ -118,48 +126,125 @@ export interface ArenaMaterials {
   fog: THREE.Color;
 }
 
+export const TILE_VARIANTS = 5;
+const TILE_TONE_SPREAD = 0.07;
+
+export function tileBucket(square: BoardSquare): number {
+  let hash = 2166136261;
+  for (let index = 0; index < square.length; index += 1) {
+    hash ^= square.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Math.abs(hash) % TILE_VARIANTS;
+}
+
+export function tileMiddleVariant(): number {
+  return (TILE_VARIANTS - 1) / 2;
+}
+
+function tonalVariants(base: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial[] {
+  const middle = tileMiddleVariant();
+  return Array.from({ length: TILE_VARIANTS }, (_, index) => {
+    if (index === middle) return base;
+    const material = base.clone();
+    const tone = 1 + ((index - middle) / middle) * TILE_TONE_SPREAD;
+    material.color.multiplyScalar(tone);
+    material.roughness = Math.min(1, Math.max(0.25, base.roughness + (index - middle) * 0.014));
+    material.bumpScale = base.bumpScale + (index - middle) * 0.02;
+    return material;
+  });
+}
+
+export function tileMaterialFor(light: boolean, square: BoardSquare): THREE.MeshStandardMaterial {
+  const arena = getArenaMaterials();
+  const variants = light ? arena.tileVariants.light : arena.tileVariants.dark;
+  return variants[tileBucket(square)] ?? (light ? arena.lightTile : arena.darkTile);
+}
+
 let arenaCache: ArenaMaterials | null = null;
 
 function tileMaterial(
   textures: ReturnType<typeof createMarbleTextures>,
-  options: { metalness: number; roughness: number; emissiveIntensity: number },
+  options: {
+    metalness: number;
+    roughness: number;
+    emissiveIntensity: number;
+    emissive: string;
+    bumpScale: number;
+  },
 ): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({
+  return new THREE.MeshStandardMaterial({
     map: textures.albedo,
     bumpMap: textures.bump,
-    bumpScale: 0.35,
+    bumpScale: options.bumpScale,
     roughnessMap: textures.roughness,
     emissiveMap: textures.emissive,
-    emissive: new THREE.Color('#8a7dff'),
+    emissive: new THREE.Color(options.emissive),
     emissiveIntensity: options.emissiveIntensity,
     metalness: options.metalness,
     roughness: options.roughness,
   });
-  return material;
 }
 
 export function getArenaMaterials(): ArenaMaterials {
   if (arenaCache) return arenaCache;
   const marble = createMarbleTextures();
-  const obsidian = createObsidianTextures();
+  const slate = createSlateTextures();
   const stone = createStoneTextures();
+  const wood = createWoodTextures();
 
   const stoneMaterial = new THREE.MeshStandardMaterial({
     map: stone.albedo,
     bumpMap: stone.bump,
-    bumpScale: 0.5,
-    roughness: 0.92,
-    metalness: 0.04,
-    color: '#b9b0a6',
+    bumpScale: 0.55,
+    roughness: 0.9,
+    metalness: 0.05,
+    color: '#b8ada0',
   });
+  const carvedStone = stoneMaterial.clone();
+  carvedStone.color.set('#cfc2b0');
+  carvedStone.roughness = 0.84;
+
+  const lightVariants = tonalVariants(
+    tileMaterial(marble, {
+      metalness: 0.04,
+      roughness: 0.76,
+      emissiveIntensity: 0,
+      emissive: '#000000',
+      bumpScale: 0.6,
+    }),
+  );
+  const darkVariants = tonalVariants(
+    tileMaterial(slate, {
+      metalness: 0.24,
+      roughness: 0.68,
+      emissiveIntensity: 0.12,
+      emissive: '#6b4a24',
+      bumpScale: 0.7,
+    }),
+  );
 
   arenaCache = {
-    lightTile: tileMaterial(marble, { metalness: 0.08, roughness: 0.62, emissiveIntensity: 0 }),
-    darkTile: tileMaterial(obsidian, { metalness: 0.42, roughness: 0.38, emissiveIntensity: 0.55 }),
+    lightTile: lightVariants[Math.floor(tileMiddleVariant())],
+    darkTile: darkVariants[Math.floor(tileMiddleVariant())],
+    tileVariants: { light: lightVariants, dark: darkVariants },
     stone: stoneMaterial,
     merlon: stoneMaterial.clone(),
+    stoneCarved: carvedStone,
     iron: standard('#2a262c', 0.85, 0.52),
+    bronze: standard('#8a6632', 0.86, 0.34),
     wood: standard('#3a2418', 0.02, 0.9),
+    woodRail: new THREE.MeshStandardMaterial({
+      map: wood.albedo,
+      bumpMap: wood.bump,
+      bumpScale: 0.4,
+      roughnessMap: wood.roughness,
+      roughness: 0.74,
+      metalness: 0.04,
+      color: '#8d7464',
+    }),
+    coal: standard('#191411', 0.08, 0.96),
+    emberGlow: new THREE.MeshBasicMaterial({ color: '#ff8a3c', toneMapped: true }),
     flame: new THREE.MeshBasicMaterial({
       map: createFlameTexture(),
       transparent: true,

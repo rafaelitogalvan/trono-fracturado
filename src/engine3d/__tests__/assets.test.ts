@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { GEO, PIECE_TOP, pieceHeight } from '../geometry';
-import { getArenaMaterials, getFactionMaterials, materialsForColor } from '../materials';
+import {
+  TILE_VARIANTS,
+  getArenaMaterials,
+  getFactionMaterials,
+  materialsForColor,
+  tileBucket,
+  tileMaterialFor,
+} from '../materials';
 import {
   createEmberSprite,
   createEmblemTexture,
   createFlameTexture,
   createMarbleTextures,
-  createObsidianTextures,
+  createSlateTextures,
+  createWoodTextures,
   createStoneTextures,
 } from '../textures';
 
@@ -75,18 +83,43 @@ describe('engine3d · materiales y facciones', () => {
     expect(getArenaMaterials()).toBe(getArenaMaterials());
   });
 
-  it('prepara materiales de losa con mapas procedurales y rugosidad', () => {
+  it('prepara losas de piedra con relieve, rugosidad y sin neón', () => {
     const arena = getArenaMaterials();
     expect(arena.lightTile.map).toBeTruthy();
     expect(arena.lightTile.bumpMap).toBeTruthy();
     expect(arena.lightTile.roughnessMap).toBeTruthy();
-    expect(arena.darkTile.emissiveIntensity).toBeGreaterThan(0);
+    expect(arena.lightTile.bumpScale).toBeGreaterThan(0.4);
+    expect(arena.lightTile.emissiveIntensity).toBe(0);
+    expect(arena.darkTile.bumpScale).toBeGreaterThan(0.4);
     expect(arena.darkTile.emissiveMap).toBeTruthy();
+    expect(arena.darkTile.emissiveIntensity).toBeLessThan(0.2);
+    expect(arena.darkTile.emissive.b).toBeLessThanOrEqual(arena.darkTile.emissive.r);
+    expect(arena.darkTile.metalness).toBeLessThan(0.35);
+    expect(arena.darkTile.roughness).toBeGreaterThan(0.5);
     expect(arena.stone.map).toBeTruthy();
+    expect(arena.woodRail.map).toBeTruthy();
+    expect(arena.woodRail.bumpMap).toBeTruthy();
+    expect(arena.bronze.metalness).toBeGreaterThan(0.8);
     expect(arena.flame.transparent).toBe(true);
     expect(arena.flame.blending).toBe(THREE.AdditiveBlending);
     expect(arena.arcaneRing.blending).toBe(THREE.AdditiveBlending);
     expect(arena.crimsonRing.blending).toBe(THREE.AdditiveBlending);
+  });
+
+  it('reparte las casillas en variantes tonales deterministas', () => {
+    const arena = getArenaMaterials();
+    expect(arena.tileVariants.light).toHaveLength(TILE_VARIANTS);
+    expect(arena.tileVariants.dark).toHaveLength(TILE_VARIANTS);
+    expect(arena.tileVariants.light).toContain(arena.lightTile);
+    expect(tileMaterialFor(true, 'a1')).toBe(tileMaterialFor(true, 'a1'));
+    expect(tileMaterialFor(true, 'a1')).not.toBe(tileMaterialFor(false, 'a1'));
+    const used = new Set<string>();
+    for (const file of 'abcdefgh') {
+      for (const rank of '12345678') {
+        used.add(String(tileBucket(`${file}${rank}` as never)));
+      }
+    }
+    expect(used.size).toBe(TILE_VARIANTS);
   });
 });
 
@@ -98,10 +131,19 @@ describe('engine3d · texturas procedurales', () => {
     expect(textures.roughness).toBeTruthy();
   });
 
-  it('genera texturas de obsidiana con mapa emisivo rúnico', () => {
-    const textures = createObsidianTextures();
+  it('genera la pizarra oscura con vetas y mapa emisivo de bronce', () => {
+    const textures = createSlateTextures();
     expect(textures.albedo).toBeTruthy();
+    expect(textures.bump).toBeTruthy();
+    expect(textures.roughness).toBeTruthy();
     expect(textures.emissive).toBeTruthy();
+  });
+
+  it('genera la madera del carril con veta y relieve', () => {
+    const textures = createWoodTextures();
+    expect(textures.albedo).toBeTruthy();
+    expect(textures.bump).toBeTruthy();
+    expect(textures.roughness).toBeTruthy();
   });
 
   it('genera la piedra del marco y los sprites de fuego y brasa', () => {

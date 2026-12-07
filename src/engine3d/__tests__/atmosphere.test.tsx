@@ -4,6 +4,7 @@ import ReactThreeTestRenderer from '@react-three/test-renderer';
 import { getAmbience } from '../../campaign/ambience';
 import type { AmbienceId } from '../../campaign/ambience';
 import { useGameStore } from '../../store/useGameStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
 import { Atmosphere } from '../Atmosphere';
 import { AmbienceWeather, Weather } from '../Weather';
 
@@ -47,6 +48,39 @@ describe('engine3d · ambientación dinámica', () => {
     expect((fill.instance as THREE.HemisphereLight).intensity).toBeCloseTo(ambience.fill.intensity, 5);
     expect((fill.instance as THREE.HemisphereLight).color.getHexString()).toBe(ambience.fill.sky.replace('#', ''));
     await renderer.unmount();
+  });
+
+  it('usa la paleta cinematográfica cálida y ajusta las sombras al preset', async () => {
+    useSettingsStore.setState({ graphics: 'high' });
+    useGameStore.setState({ ambience: 'dawn' });
+    const renderer = await ReactThreeTestRenderer.create(<Atmosphere />);
+    const key = renderer.scene.find((node) => node.type === 'DirectionalLight' && node.props.castShadow);
+    expect(key.props.color).toBe('#fff0d6');
+    expect(key.props.intensity as number).toBeCloseTo(1.65, 5);
+    expect(key.props['shadow-mapSize']).toEqual([2048, 2048]);
+    const fill = renderer.scene.find((node) => node.type === 'HemisphereLight');
+    const args = fill.props.args as [string, string, number];
+    expect(args[0]).toBe('#ffe8c8');
+    expect(args[1]).toBe('#2a221d');
+    expect(args[2]).toBeCloseTo(0.65, 5);
+    const rim = renderer.scene.find(
+      (node) =>
+        node.type === 'DirectionalLight' &&
+        !node.props.castShadow &&
+        Array.isArray(node.props.position) &&
+        (node.props.position as number[])[0] === -6.4,
+    );
+    const rimLight = rim.instance as THREE.DirectionalLight;
+    expect(rimLight.color.getHexString()).toBe('8ab4f8');
+    expect(rimLight.intensity).toBeCloseTo(0.55, 5);
+    await renderer.unmount();
+
+    useSettingsStore.setState({ graphics: 'low' });
+    const low = await ReactThreeTestRenderer.create(<Atmosphere />);
+    const lowKey = low.scene.find((node) => node.type === 'DirectionalLight' && node.props.castShadow);
+    expect(lowKey.props['shadow-mapSize']).toEqual([512, 512]);
+    await low.unmount();
+    useSettingsStore.setState({ graphics: 'high' });
   });
 
   it('interpola la niebla y la exposición hacia el ambiente elegido', async () => {

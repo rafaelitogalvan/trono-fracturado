@@ -14,7 +14,7 @@ interface SparkSeed {
   maxLife: number;
 }
 
-const TORCH_POSITIONS: [number, number, number][] = [
+const BRAZIER_POSITIONS: [number, number, number][] = [
   [-4.88, 1.78, -4.88],
   [4.88, 1.78, -4.88],
   [-4.88, 1.78, 4.88],
@@ -30,7 +30,7 @@ function createRandom(): () => number {
 }
 
 function respawn(spark: SparkSeed, random: () => number): void {
-  const origin = TORCH_POSITIONS[Math.floor(random() * TORCH_POSITIONS.length)];
+  const origin = BRAZIER_POSITIONS[Math.floor(random() * BRAZIER_POSITIONS.length)];
   spark.position.set(
     origin[0] + (random() - 0.5) * 0.24,
     origin[1] + random() * 0.2,

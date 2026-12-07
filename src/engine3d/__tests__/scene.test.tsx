@@ -4,7 +4,9 @@ import ReactThreeTestRenderer from '@react-three/test-renderer';
 import { cameraDirective } from '../../animation/cameraDirective';
 import { combatDirector, ghostRegistry } from '../../animation/CombatDirector';
 import { useGameStore } from '../../store/useGameStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
 import { Board3D } from '../Board3D';
+import { TILE_VARIANTS, getArenaMaterials, tileMaterialFor } from '../materials';
 import { RIG_NODE_LIST } from '../rig';
 
 async function mountBoard() {
@@ -21,17 +23,65 @@ describe('engine3d · escena montada sin GPU', () => {
     useGameStore.getState().newGame({ playerColor: 'w', difficulty: 'escudero' });
   });
 
-  it('crea 64 losas con dos materiales alternos', async () => {
+  it('crea 64 losas de mármol y pizarra con micro-variación tonal', async () => {
     const renderer = await mountBoard();
     const tiles = renderer.scene.findAll((node) => named(node as never, 'tile-'));
     expect(tiles).toHaveLength(64);
 
-    const materials = new Set(tiles.map((tile) => tile.props.material));
-    expect(materials.size).toBe(2);
-    const counts = [...materials].map(
-      (material) => tiles.filter((tile) => tile.props.material === material).length,
-    );
-    expect(counts.sort()).toEqual([32, 32]);
+    const arena = getArenaMaterials();
+    const light = tiles.filter((tile) => arena.tileVariants.light.includes(tile.props.material as THREE.MeshStandardMaterial));
+    const dark = tiles.filter((tile) => arena.tileVariants.dark.includes(tile.props.material as THREE.MeshStandardMaterial));
+    expect(light).toHaveLength(32);
+    expect(dark).toHaveLength(32);
+
+    const tones = new Set(arena.tileVariants.light.map((material) => material.color.r.toFixed(4)));
+    expect(tones.size).toBe(arena.tileVariants.light.length);
+    const grains = new Set(arena.tileVariants.light.map((material) => material.roughness.toFixed(4)));
+    expect(grains.size).toBe(arena.tileVariants.light.length);
+    expect(arena.tileVariants.light).toHaveLength(TILE_VARIANTS);
+    expect(tileMaterialFor(true, 'e4')).toBe(tileMaterialFor(true, 'e4'));
+    expect(tileMaterialFor(true, 'e4')).not.toBe(tileMaterialFor(false, 'e4'));
+    await renderer.unmount();
+  });
+
+  it('esculpe braseros con cesta de hierro, leños, brasas y llamas', async () => {
+    useSettingsStore.setState({ graphics: 'high' });
+    const renderer = await mountBoard();
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-bowl')).toHaveLength(4);
+    const lights = renderer.scene.findAll((node) => node.props.name === 'brazier-light');
+    expect(lights).toHaveLength(4);
+    for (const light of lights) {
+      expect(light.props.decay).toBe(2);
+      expect(light.props.distance).toBeGreaterThan(8);
+      expect(light.props.color).toBe('#ff8c3b');
+    }
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-bar')).toHaveLength(32);
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-log')).toHaveLength(12);
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-coal')).toHaveLength(12);
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-flame')).toHaveLength(12);
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-embers')).toHaveLength(4);
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-base')).toHaveLength(4);
+    await renderer.unmount();
+  });
+
+  it('apaga las ascuas de los braseros con el preset gráfico bajo', async () => {
+    useSettingsStore.setState({ graphics: 'low' });
+    const renderer = await mountBoard();
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-embers')).toHaveLength(0);
+    expect(renderer.scene.findAll((node) => node.props.name === 'brazier-flame')).toHaveLength(12);
+    await renderer.unmount();
+    useSettingsStore.setState({ graphics: 'high' });
+  });
+
+  it('refuerza el marco con carril de madera y remaches de bronce', async () => {
+    const renderer = await mountBoard();
+    expect(renderer.scene.findAll((node) => named(node as never, 'frame-rail-'))).toHaveLength(4);
+    expect(renderer.scene.findAll((node) => node.props.name === 'frame-rivet')).toHaveLength(24);
+    expect(renderer.scene.findAll((node) => node.props.name === 'frame-bracket')).toHaveLength(4);
+    expect(renderer.scene.findAll((node) => node.props.name === 'frame-plinth')).toHaveLength(1);
+    expect(renderer.scene.findAll((node) => node.props.name === 'frame-step')).toHaveLength(1);
+    const rail = renderer.scene.find((node) => node.props.name === 'frame-rail-back');
+    expect((rail.props.material as THREE.MeshStandardMaterial).map).toBeTruthy();
     await renderer.unmount();
   });
 

@@ -98,24 +98,6 @@ function drawVeins(
   context.restore();
 }
 
-function drawRune(context: CanvasRenderingContext2D, x: number, y: number, scale: number, stroke: string): void {
-  context.strokeStyle = stroke;
-  context.lineWidth = Math.max(1.2, scale * 0.14);
-  context.lineCap = 'round';
-  context.beginPath();
-  context.moveTo(x, y - scale);
-  context.lineTo(x, y + scale);
-  context.moveTo(x - scale * 0.72, y - scale * 0.35);
-  context.lineTo(x, y + scale * 0.2);
-  context.lineTo(x + scale * 0.72, y - scale * 0.35);
-  context.moveTo(x - scale * 0.6, y + scale * 0.72);
-  context.lineTo(x + scale * 0.6, y + scale * 0.72);
-  context.stroke();
-  context.beginPath();
-  context.arc(x, y, scale * 1.35, 0, Math.PI * 2);
-  context.lineWidth = Math.max(0.8, scale * 0.07);
-  context.stroke();
-}
 
 export interface TileTextures {
   albedo: THREE.Texture;
@@ -133,6 +115,170 @@ function emptyTileTextures(): TileTextures {
   };
 }
 
+function banding(
+  context: CanvasRenderingContext2D,
+  size: number,
+  bands: number,
+  color: string,
+  seed: number,
+): void {
+  const random = seededRandom(seed);
+  context.save();
+  context.strokeStyle = color;
+  for (let band = 0; band < bands; band += 1) {
+    const y = (band / bands) * size + random() * 4;
+    context.globalAlpha = 0.35 + random() * 0.5;
+    context.lineWidth = 0.8 + random() * 3.4;
+    context.beginPath();
+    context.moveTo(0, y);
+    for (let x = 0; x <= size; x += size / 8) {
+      context.lineTo(x, y + Math.sin((x / size) * Math.PI * 2 + band) * (1.5 + random() * 3));
+    }
+    context.stroke();
+  }
+  context.restore();
+}
+
+function mottle(
+  context: CanvasRenderingContext2D,
+  size: number,
+  color: string,
+  strength: number,
+  blobs: number,
+  seed: number,
+): void {
+  const random = seededRandom(seed);
+  context.save();
+  context.fillStyle = color;
+  for (let blob = 0; blob < blobs; blob += 1) {
+    const radius = size * (0.06 + random() * 0.22);
+    const x = random() * size;
+    const y = random() * size;
+    const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, `rgba(0, 0, 0, ${strength * (0.6 + random() * 0.4)})`);
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    context.globalCompositeOperation = 'source-over';
+    context.fillStyle = gradient;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  context.restore();
+}
+
+function pores(
+  context: CanvasRenderingContext2D,
+  size: number,
+  color: string,
+  count: number,
+  seed: number,
+): void {
+  const random = seededRandom(seed);
+  context.save();
+  context.fillStyle = color;
+  for (let pore = 0; pore < count; pore += 1) {
+    const radius = 0.6 + random() * 2.4;
+    context.globalAlpha = 0.25 + random() * 0.45;
+    context.beginPath();
+    context.arc(random() * size, random() * size, radius, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
+function cracks(
+  context: CanvasRenderingContext2D,
+  size: number,
+  color: string,
+  count: number,
+  seed: number,
+): void {
+  const random = seededRandom(seed);
+  context.save();
+  context.strokeStyle = color;
+  context.lineCap = 'round';
+  for (let crack = 0; crack < count; crack += 1) {
+    let x = random() * size;
+    let y = random() * size;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.globalAlpha = 0.4 + random() * 0.4;
+    context.lineWidth = 0.7 + random() * 1.6;
+    const steps = 2 + Math.floor(random() * 4);
+    for (let step = 0; step < steps; step += 1) {
+      const nextX = x + (random() - 0.5) * size * 0.3;
+      const nextY = y + (random() - 0.5) * size * 0.3;
+      context.lineTo(nextX, nextY);
+      if (random() > 0.55) {
+        context.moveTo(nextX, nextY);
+      }
+      x = nextX;
+      y = nextY;
+    }
+    context.stroke();
+  }
+  context.restore();
+}
+
+function bronzeInlays(
+  context: CanvasRenderingContext2D,
+  size: number,
+  count: number,
+  seed: number,
+  options: { fill: string; edge: string; raised: boolean },
+): void {
+  const random = seededRandom(seed);
+  context.save();
+  for (let inlay = 0; inlay < count; inlay += 1) {
+    const width = size * (0.06 + random() * 0.16);
+    const height = size * (0.012 + random() * 0.02);
+    const x = size * (0.12 + random() * 0.7);
+    const y = size * (0.12 + random() * 0.7);
+    const angle = (random() - 0.5) * 0.5;
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.globalAlpha = 0.55 + random() * 0.35;
+    context.fillStyle = options.fill;
+    if (options.raised) {
+      context.shadowColor = 'rgba(255, 226, 170, 0.5)';
+      context.shadowBlur = 3;
+    }
+    context.fillRect(-width / 2, -height / 2, width, height);
+    context.restore();
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.globalAlpha = 0.35 + random() * 0.3;
+    context.strokeStyle = options.edge;
+    context.lineWidth = 1.4;
+    context.strokeRect(-width / 2, -height / 2, width, height);
+    context.restore();
+  }
+  context.restore();
+}
+
+function chiselBorder(
+  context: CanvasRenderingContext2D,
+  size: number,
+  shadow: string,
+  highlight: string,
+): void {
+  const inset = size * 0.035;
+  context.save();
+  context.lineWidth = size * 0.012;
+  context.strokeStyle = shadow;
+  context.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
+  context.lineWidth = size * 0.006;
+  context.strokeStyle = highlight;
+  context.strokeRect(inset * 1.6, inset * 1.6, size - inset * 3.2, size - inset * 3.2);
+  const bevel = size * 0.05;
+  context.globalAlpha = 0.5;
+  context.fillStyle = highlight;
+  context.fillRect(inset, inset, size - inset * 2, bevel * 0.35);
+  context.fillStyle = shadow;
+  context.fillRect(inset, size - inset - bevel * 0.35, size - inset * 2, bevel * 0.35);
+  context.restore();
+}
+
 export function createMarbleTextures(): TileTextures {
   const albedoCanvas = createProceduralCanvas();
   const bumpCanvas = createProceduralCanvas();
@@ -141,33 +287,38 @@ export function createMarbleTextures(): TileTextures {
   const size = TEXTURE_SIZE;
 
   const albedo = albedoCanvas.context;
-  const gradient = albedo.createLinearGradient(0, 0, size, size);
-  gradient.addColorStop(0, '#efe7d4');
-  gradient.addColorStop(0.5, '#ddd2b8');
-  gradient.addColorStop(1, '#cfc2a4');
-  albedo.fillStyle = gradient;
+  const base = albedo.createLinearGradient(0, 0, size * 0.35, size);
+  base.addColorStop(0, '#f7eeda');
+  base.addColorStop(0.45, '#e9dcc0');
+  base.addColorStop(1, '#d7c5a5');
+  albedo.fillStyle = base;
   albedo.fillRect(0, 0, size, size);
-  drawVeins(albedo, size, 7, '#d8b76a', 26);
-  drawVeins(albedo, size, 23, '#8d7a55', 18);
-  grain(albedo, size, 14, 91);
-  albedo.strokeStyle = 'rgba(96, 82, 58, 0.35)';
-  albedo.lineWidth = 3;
-  albedo.strokeRect(6, 6, size - 12, size - 12);
+  banding(albedo, size, 44, 'rgba(146, 122, 88, 0.09)', 21);
+  mottle(albedo, size, '#c9b492', 0.16, 14, 31);
+  drawVeins(albedo, size, 7, '#bd9d63', 20);
+  drawVeins(albedo, size, 23, '#8b7450', 14);
+  pores(albedo, size, '#7d6747', 260, 12);
+  grain(albedo, size, 11, 91);
+  chiselBorder(albedo, size, 'rgba(118, 98, 68, 0.42)', 'rgba(255, 249, 233, 0.45)');
 
   const bump = bumpCanvas.context;
   bump.fillStyle = '#808080';
   bump.fillRect(0, 0, size, size);
-  drawVeins(bump, size, 7, '#c8c8c8', 26);
-  grain(bump, size, 46, 91);
-  bump.strokeStyle = '#3a3a3a';
-  bump.lineWidth = 4;
-  bump.strokeRect(6, 6, size - 12, size - 12);
+  banding(bump, size, 44, 'rgba(40, 40, 40, 0.5)', 21);
+  drawVeins(bump, size, 7, '#c6c6c6', 20);
+  drawVeins(bump, size, 23, '#5e5e5e', 14);
+  pores(bump, size, '#2c2c2c', 260, 12);
+  grain(bump, size, 44, 91);
+  chiselBorder(bump, size, '#333333', '#dcdcdc');
 
   const rough = roughCanvas.context;
-  rough.fillStyle = '#b4b4b4';
+  rough.fillStyle = '#b2b2b2';
   rough.fillRect(0, 0, size, size);
-  drawVeins(rough, size, 7, '#8c8c8c', 26);
-  grain(rough, size, 30, 12);
+  banding(rough, size, 40, 'rgba(255, 255, 255, 0.35)', 21);
+  drawVeins(rough, size, 7, '#9a9a9a', 20);
+  pores(rough, size, '#e8e8e8', 240, 12);
+  grain(rough, size, 26, 12);
+  chiselBorder(rough, size, '#8c8c8c', '#d0d0d0');
 
   return {
     albedo: finish(albedoCanvas.canvas, true),
@@ -177,7 +328,7 @@ export function createMarbleTextures(): TileTextures {
   };
 }
 
-export function createObsidianTextures(): TileTextures {
+export function createSlateTextures(): TileTextures {
   const albedoCanvas = createProceduralCanvas();
   const bumpCanvas = createProceduralCanvas();
   const roughCanvas = createProceduralCanvas();
@@ -186,52 +337,43 @@ export function createObsidianTextures(): TileTextures {
   const size = TEXTURE_SIZE;
 
   const albedo = albedoCanvas.context;
-  const gradient = albedo.createLinearGradient(0, 0, size, size);
-  gradient.addColorStop(0, '#241d2a');
-  gradient.addColorStop(0.55, '#171219');
-  gradient.addColorStop(1, '#0e0b11');
-  albedo.fillStyle = gradient;
+  const base = albedo.createLinearGradient(0, 0, size * 0.4, size);
+  base.addColorStop(0, '#302b26');
+  base.addColorStop(0.5, '#221e1a');
+  base.addColorStop(1, '#15120f');
+  albedo.fillStyle = base;
   albedo.fillRect(0, 0, size, size);
-  drawVeins(albedo, size, 41, '#4b3d55', 14);
-  grain(albedo, size, 10, 63);
-  albedo.fillStyle = '#dfd2e8';
+  banding(albedo, size, 34, 'rgba(96, 84, 68, 0.12)', 41);
+  mottle(albedo, size, '#4a433a', 0.14, 12, 77);
+  cracks(albedo, size, 'rgba(8, 7, 6, 0.75)', 18, 63);
+  pores(albedo, size, '#0d0b09', 220, 19);
+  bronzeInlays(albedo, size, 3, 17, { fill: 'rgba(166, 116, 56, 0.55)', edge: 'rgba(206, 162, 96, 0.5)', raised: false });
+  grain(albedo, size, 9, 63);
+  chiselBorder(albedo, size, 'rgba(10, 9, 8, 0.55)', 'rgba(150, 128, 96, 0.28)');
 
   const bump = bumpCanvas.context;
   bump.fillStyle = '#7a7a7a';
   bump.fillRect(0, 0, size, size);
-  grain(bump, size, 26, 63);
+  banding(bump, size, 34, 'rgba(30, 30, 30, 0.5)', 41);
+  cracks(bump, size, '#1e1e1e', 18, 63);
+  pores(bump, size, '#262626', 220, 19);
+  bronzeInlays(bump, size, 3, 17, { fill: '#dcdcdc', edge: '#f2f2f2', raised: true });
+  grain(bump, size, 22, 63);
+  chiselBorder(bump, size, '#2a2a2a', '#d4d4d4');
 
   const rough = roughCanvas.context;
-  rough.fillStyle = '#4a4a4a';
+  rough.fillStyle = '#a4a4a4';
   rough.fillRect(0, 0, size, size);
+  banding(rough, size, 30, 'rgba(255, 255, 255, 0.3)', 41);
+  cracks(rough, size, '#e4e4e4', 18, 63);
+  bronzeInlays(rough, size, 3, 17, { fill: '#4e4e4e', edge: '#5e5e5e', raised: false });
   grain(rough, size, 18, 5);
+  chiselBorder(rough, size, '#c8c8c8', '#8a8a8a');
 
   const emissive = emissiveCanvas.context;
   emissive.fillStyle = '#000000';
   emissive.fillRect(0, 0, size, size);
-
-  const random = seededRandom(17);
-  const runePositions = [
-    [size * 0.32, size * 0.3],
-    [size * 0.7, size * 0.24],
-    [size * 0.5, size * 0.62],
-    [size * 0.24, size * 0.74],
-    [size * 0.78, size * 0.68],
-  ];
-  for (const [x, y] of runePositions) {
-    const scale = size * (0.045 + random() * 0.03);
-    drawRune(albedo, x, y, scale, 'rgba(198, 176, 214, 0.55)');
-    drawRune(bump, x, y, scale, '#e6e6e6');
-    drawRune(rough, x, y, scale, '#2e2e2e');
-    drawRune(emissive, x, y, scale, 'rgba(122, 108, 255, 0.85)');
-  }
-
-  albedo.strokeStyle = 'rgba(126, 108, 148, 0.35)';
-  albedo.lineWidth = 3;
-  albedo.strokeRect(6, 6, size - 12, size - 12);
-  emissive.strokeStyle = 'rgba(88, 74, 190, 0.35)';
-  emissive.lineWidth = 3;
-  emissive.strokeRect(6, 6, size - 12, size - 12);
+  bronzeInlays(emissive, size, 3, 17, { fill: 'rgba(72, 46, 20, 1)', edge: 'rgba(96, 66, 30, 0.8)', raised: false });
 
   return {
     albedo: finish(albedoCanvas.canvas, true),
@@ -239,6 +381,74 @@ export function createObsidianTextures(): TileTextures {
     roughness: finish(roughCanvas.canvas, false),
     emissive: finish(emissiveCanvas.canvas, true),
   };
+}
+
+export function createWoodTextures(): TileTextures {
+  const albedoCanvas = createProceduralCanvas();
+  const bumpCanvas = createProceduralCanvas();
+  const roughCanvas = createProceduralCanvas();
+  if (!albedoCanvas || !bumpCanvas || !roughCanvas) return emptyTileTextures();
+  const size = TEXTURE_SIZE;
+
+  const albedo = albedoCanvas.context;
+  const base = albedo.createLinearGradient(0, 0, size, 0);
+  base.addColorStop(0, '#3c2a1b');
+  base.addColorStop(0.5, '#4a3320');
+  base.addColorStop(1, '#33241a');
+  albedo.fillStyle = base;
+  albedo.fillRect(0, 0, size, size);
+
+  const random = seededRandom(131);
+  albedo.save();
+  for (let plank = 0; plank < 4; plank += 1) {
+    const y = (plank / 4) * size;
+    albedo.globalAlpha = 0.5;
+    albedo.fillStyle = plank % 2 === 0 ? 'rgba(24, 16, 10, 0.55)' : 'rgba(72, 50, 30, 0.35)';
+    albedo.fillRect(0, y, size, 2);
+    for (let grainLine = 0; grainLine < 26; grainLine += 1) {
+      albedo.globalAlpha = 0.06 + random() * 0.13;
+      albedo.strokeStyle = random() > 0.5 ? '#1d130c' : '#6b4a2c';
+      albedo.lineWidth = 0.6 + random() * 2.2;
+      albedo.beginPath();
+      const offsetY = y + random() * (size / 4);
+      albedo.moveTo(0, offsetY);
+      for (let x = 0; x <= size; x += size / 6) {
+        albedo.lineTo(x, offsetY + Math.sin((x / size) * Math.PI * 3 + grainLine) * (1.2 + random() * 2.6));
+      }
+      albedo.stroke();
+    }
+  }
+  albedo.restore();
+  pores(albedo, size, '#140d08', 90, 44);
+  grain(albedo, size, 12, 44);
+
+  const bump = bumpCanvas.context;
+  bump.fillStyle = '#808080';
+  bump.fillRect(0, 0, size, size);
+  bump.save();
+  for (let plank = 0; plank < 4; plank += 1) {
+    ctxBumpGroove(bump, size, plank);
+  }
+  bump.restore();
+  grain(bump, size, 38, 44);
+
+  const rough = roughCanvas.context;
+  rough.fillStyle = '#c4c4c4';
+  rough.fillRect(0, 0, size, size);
+  grain(rough, size, 22, 7);
+
+  return {
+    albedo: finish(albedoCanvas.canvas, true),
+    bump: finish(bumpCanvas.canvas, false),
+    roughness: finish(roughCanvas.canvas, false),
+    emissive: fallbackTexture(0),
+  };
+}
+
+function ctxBumpGroove(context: CanvasRenderingContext2D, size: number, plank: number): void {
+  const y = (plank / 4) * size;
+  context.fillStyle = '#3c3c3c';
+  context.fillRect(0, y, size, 3);
 }
 
 export function createStoneTextures(): TileTextures {

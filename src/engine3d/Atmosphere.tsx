@@ -3,13 +3,16 @@ import type { JSX } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getAmbience } from '../campaign/ambience';
+import { qualityFor } from '../settings/preferences';
 import { useGameStore } from '../store/useGameStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 
 const DAMPING = 2.6;
 
 export function Atmosphere(): JSX.Element {
   const ambienceId = useGameStore((state) => state.ambience);
   const ambience = getAmbience(ambienceId);
+  const quality = qualityFor(useSettingsStore((state) => state.graphics));
   const keyRef = useRef<THREE.DirectionalLight>(null);
   const rimRef = useRef<THREE.DirectionalLight>(null);
   const glowRef = useRef<THREE.DirectionalLight>(null);
@@ -86,7 +89,7 @@ export function Atmosphere(): JSX.Element {
         position={ambience.key.position}
         intensity={ambience.key.intensity}
         color={ambience.key.color}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[quality.shadowMapSize, quality.shadowMapSize]}
         shadow-bias={-0.0006}
         shadow-normalBias={0.022}
         shadow-camera-near={0.5}

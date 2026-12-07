@@ -7,7 +7,7 @@ minimax y poda alfa-beta, y un diorama 3D procedural con piezas articuladas.
 
 - **Fase 1** — reglas FIDE, IA, store con cola cinemática, interfaz jugable.
 - **Fase 2** — escena 3D con iluminación física, post-procesado, tablero diorama con texturas
-  procedurales, marco de fortaleza, antorchas, partículas y fábrica de piezas articuladas.
+  procedurales, marco de fortaleza, braseros, partículas y fábrica de piezas articuladas.
 - **Fase 3** — director de combate con coreografías de tres actos, cámara cinemática, hit-stop,
   escombros instanciados y eventos especiales (enroque, jaque, jaque mate).
 - **Fase 4** — modo historia de cinco capítulos con prólogo, epílogo, retratos vectoriales,
@@ -39,7 +39,7 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # typecheck (tsc -b) + build de producción
 npm run preview    # sirve el build
-npm test           # suite completa (306 pruebas)
+npm test           # suite completa (312 pruebas)
 npm run lint       # oxlint
 ```
 
@@ -73,7 +73,7 @@ src/
 │   ├── materials.ts      # Paletas por facción y materiales de arena (cacheados)
 │   ├── textures.ts       # CanvasTexture procedurales: mármol, obsidiana, piedra, fuego
 │   ├── RunicIndicators.tsx
-│   ├── Torch.tsx         # Antorcha con PointLight parpadeante
+│   ├── Brazier.tsx       # Brasero forjado: cesta, leños, llamas y ascuas por preset
 │   ├── Sparks.tsx        # 220 chispas en un único InstancedMesh
 │   ├── CameraRig.tsx     # Interpolación damping entre presets de cámara
 │   └── cameraPresets.ts
@@ -175,8 +175,14 @@ congelan la interfaz.
 ## Diorama 3D
 
 **Escena** (`ArenaScene.tsx`): `<Canvas shadows="soft" dpr={[1, 2]}>` con `ACESFilmicToneMapping`,
-exposición por capítulo, `fogExp2` a ras de suelo, luz direccional principal con `shadow-mapSize` 2048²,
-relleno `hemisphereLight` frío, contraluz y cuatro `PointLight` cálidas en las esquinas. Post-procesado
+exposición por capítulo, `fogExp2` a ras de suelo y la paleta cinematográfica de tres puntos:
+`hemisphereLight` cálido (`#ffe8c8` cielo / `#2a221d` suelo, 0.65), `directionalLight` principal cálida
+(`#fff0d6`, 1.65) con sombras suaves, `rim light` azul acero (`#8ab4f8`, 0.55) que recorta las siluetas de
+la Legión de Ceniza y cuatro `PointLight` ámbar (`#ff8c3b`, `decay 2`) en los braseros. El `shadow-mapSize`
+lo dicta el preset gráfico (2048² en `Alto`, 1024² en `Medio`, sin sombras en `Bajo`). Los capítulos
+conservan su identidad cromática (obsidiana, tormenta, ruinas, infierno) pero con los mismos ratios de
+exposición y relleno, de modo que las armaduras y los rostros de los `.glb` se leen sin perder la penumbra.
+Post-procesado
 con `EffectComposer`: `Bloom` contenido (`intensity={0.3}`, `luminanceThreshold={1.15}`,
 `luminanceSmoothing={0.18}`) para que ningún emisivo genere halos cegadores, y `Vignette` cinematográfico
 (0.24 / 0.72).
@@ -196,13 +202,33 @@ la crónica arranca colapsada. El encabezado acota el nombre del comandante con 
 elipsis, así que **LEGIÓN DE CENIZA** nunca desborda. Hay puntos de ruptura a 1024 px, 720 px y 700 px de
 alto: bajo 1024 px el panel lateral nace colapsado y se abre como cajón sobre el tablero.
 
-**Tablero** (`Board3D.tsx`): 64 losas `RoundedBoxGeometry` con bisel, mármol envejecido con vetas doradas
-y obsidiana con runas grabadas. Las texturas se dibujan en `CanvasTexture` en tiempo de ejecución con un
-PRNG sembrado (albedo + bump + rugosidad + emisivo), así que no hay ningún asset externo. El marco es una
-fortaleza: losa de cimentación, muro trasero con almenas, muros laterales bajos y cuatro torreones en las
-esquinas. El muro frontal quedó **por debajo de la superficie de las losas** y sin almenas, así que la fila
-1 nunca se tapa en la vista táctica a 45°. Antorchas con llama animada y luz parpadeante por ruido sumado de
-senos; 220 chispas ascienden en un único `InstancedMesh`.
+**Tablero** (`Board3D.tsx`): 64 losas `RoundedBoxGeometry` con bisel real. Cada casilla clara es
+**travertino cálido** y cada oscura **pizarra/basalto**, dibujados en `CanvasTexture` de 512 px con un PRNG
+sembrado: estratos horizontales, moteado radial, vetas largas, poros de piedra, bisel tallado en el borde y,
+en la pizarra, grietas finas e incrustaciones discretas de bronce envejecido. Cada losa lleva **albedo,
+`bumpMap` y `roughnessMap`** (más un `emissiveMap` que solo contiene el bronce de las incrustaciones a baja
+intensidad), así que la luz rasante dibuja el relieve y **no hay ningún emisivo azul o violeta**: el
+`emissiveIntensity` de la pizarra es 0.12 y su color es ámbar, de modo que el `Bloom` no la quema en blanco.
+
+**Micro-variación tonal por casilla**: `materials.ts` deriva cinco variantes por familia (10 materiales
+compartidos, no 64) con tono ±7 % y rugosidad ±0.056, y `tileMaterialFor(light, square)` reparte las
+casillas con un hash FNV determinista. El tablero deja de ser un damero plano sin coste de memoria extra.
+
+**Bastidor** (`Frame`): zócalo labrado de dos alturas, cimentación de piedra, **carril de madera oscura**
+con textura de veta y relieve, muro trasero con almenas y muros laterales bajos, cuatro torreones de piedra
+con abrazadera de bronce y **esquinas con placas de hierro y remaches de bronce** (`frame-bracket`,
+`frame-rivet`; 24 remaches en `Alto`/`Medio` y 8 en `Bajo`). Las coordenadas grabadas (`a–h`, `1–8`) siguen
+sobre el bisel. El muro frontal queda **por debajo de la superficie de las losas** y sin almenas, así que la
+fila 1 nunca se tapa en la vista táctica a 45°.
+
+**Braseros** (`Brazier.tsx`): cuatro forjas en las esquinas con pedestal de piedra labrada, columna y cazo
+de hierro, **cesta enrejada** de barras radiales con dos aros de bronce, tres leños carbonizados con brasas
+encendidas, tres lenguas de llama superpuestas (blanco cálido, ámbar, naranja) más halo, y **ascuas
+instanciadas** que suben girando. La llama parpadea con ruido sumado de senos en `useFrame` y la amplitud,
+el número de barras y la densidad de ascuas se escalan por preset: en `Bajo` la cesta usa 5 barras, no hay
+ascuas y el parpadeo se reduce al 35 %. El `PointLight` de cada brasero es ámbar (`#ff8c3b`) con
+`decay={2}` y `distance={11}`. A esto se suman las 220 chispas globales de `Sparks` en un único
+`InstancedMesh`.
 
 **Indicadores tácticos**: anillos rúnicos en el suelo sincronizados con el store — oro para la casilla
 seleccionada, azul arcano para movimientos legales y carmesí pulsante para capturas.
@@ -422,7 +448,7 @@ runas del ejército cambian de color sin reconstruir mallas.
 ## Ambientación dinámica
 
 `campaign/ambience.ts` describe cada escenario como datos: fondo, niebla (`fogExp2`), luz principal,
-relleno hemisférico, contraluz, antorchas, exposición del tone mapping y clima. `engine3d/Atmosphere.tsx`
+relleno hemisférico, contraluz, braseros, exposición del tone mapping y clima. `engine3d/Atmosphere.tsx`
 interpola esos valores con amortiguación exponencial en cada fotograma (luces, color y densidad de
 niebla, fondo y `toneMappingExposure`), y `engine3d/Weather.tsx` monta el sistema de partículas que
 corresponda en un único `InstancedMesh`:
@@ -433,7 +459,7 @@ corresponda en un único `InstancedMesh`:
 | `embers` | 240 | Brasas ascendentes con parpadeo y oscilación |
 | `dust` | 180 | Motas lentas que derivan y rebotan en los bordes |
 
-Las antorchas reciben color e intensidad del ambiente y siguen parpadeando con el mismo ruido de senos.
+Los braseros reciben color e intensidad del ambiente y siguen parpadeando con el mismo ruido de senos.
 Todo el sistema vive dentro del chunk diferido: el bundle inicial no paga el coste del diorama.
 
 ## Modo clásico y reloj
@@ -469,7 +495,7 @@ lista de efectos según clase de atacante, jaque, mate o enroque. Si el navegado
 
 ```
 npm run build   # tsc -b estricto + build de Vite
-npm test        # 306 pruebas
+npm test        # 312 pruebas
 npx oxlint      # 0 errores, 0 avisos
 ```
 
@@ -483,10 +509,11 @@ npx oxlint      # 0 errores, 0 avisos
 - 8 pruebas de render (SSR) del menú, tablero, HUD, panel, selector de capítulos, configuración
   clásica, pantalla cinemática y los cinco retratos vectoriales.
 - 7 pruebas de layout 3D (mapeo de casillas, simetría, presets de cámara, rig).
-- 8 pruebas de assets 3D (geometrías finitas, caché de materiales, contraste de facciones, texturas
-  procedurales y ausencia de DOM).
+- 14 pruebas de assets 3D (geometrías finitas, caché de materiales, contraste de facciones, losas con
+  relieve y sin neón, variantes tonales deterministas, madera del carril, texturas procedurales y ausencia
+  de DOM).
 - 8 pruebas de escena con `@react-three/test-renderer`, que monta el árbol real sin GPU: 64 losas con dos
-  materiales alternos, 32 piezas, jerarquía de rig completa en cada una, cuatro capas, cuatro antorchas con
+  mármol y pizarra con micro-variación, 32 piezas, jerarquía de rig completa en cada una, cuatro capas, cuatro braseros con
   luz, sombras emisoras y receptoras, clic sobre losa → selección en el store e indicadores rúnicos.
 - 11 pruebas del ciclo de vida de `CombatDirector`: bloqueo y liberación del tablero, salto del caballo,
   fantasma del defensor, encuadre de la cámara, hit-stop congelando la pose justo 60 ms, las cinco
@@ -517,9 +544,10 @@ npx oxlint      # 0 errores, 0 avisos
   `minmax(0, 1fr)` de tres filas; ausencia de desbordamiento horizontal (`max-width: 100vw`, `box-sizing`,
   `min-width: 0` en escenario y lienzo); diorama con `flex: 1 1 auto` y `aspect-ratio: auto`, variante
   `.has-panel`, píldora de la última jugada, barra inferior y puntos de ruptura.
-- 15 pruebas de escena del diorama: además de las anteriores, muro frontal rebajado por debajo de las
+- 18 pruebas de escena del diorama: además de las anteriores, muro frontal rebajado por debajo de las
   losas, ausencia de almenas frontales, cero aros `Torus`/`Ring` en las 32 piezas, seis alturas distintas,
-  pedestal de facción y emblemas visibles por defecto y ocultos durante la cinemática.
+  pedestal de facción, emblemas visibles por defecto y ocultos durante la cinemática, braseros completos con
+  ascuas apagadas en `Bajo` y bastidor con carril de madera y remaches.
 - 5 pruebas del duelo cuerpo a cuerpo: distancia de guardia, giro del defensor, caída sobre el tablero,
   clips `attack`/`hit`/`death` y chispas en el contacto.
 - 9 pruebas del registro de modelos: rutas por clase, resolución de clips por alias, animaciones ausentes,
@@ -537,8 +565,9 @@ npx oxlint      # 0 errores, 0 avisos
   verifican que la medida de origen está entre 1,2 y 2,6, que la escala aplicada queda entre 0,4 y 2,5 (ni
   diminuta ni gigante), que la altura final es 1.35 con la pieza asentada en `y ≈ 0`, que el esqueleto mide
   1,05–1,6 y que la altura en el mundo cae en 0,55–1,45; además comprueban los cuatro clips de cada archivo.
-- 5 pruebas de escena de ambientación: paleta de luces por capítulo, interpolación de niebla y fondo,
-  conmutación de clima con su número de instancias, ausencia de partículas y animación de la lluvia.
+- 6 pruebas de escena de ambientación: paleta de luces por capítulo, paleta cinematográfica cálida con
+  sombras escaladas al preset, interpolación de niebla y fondo, conmutación de clima con su número de
+  instancias, ausencia de partículas y animación de la lluvia.
 - 6 pruebas de preferencias: valores por defecto y arranque en `Bajo` para móvil, saneado de rangos
   (volúmenes 0–1, escala 0.85–1.25, presets inválidos), ida y vuelta con `localStorage`, archivo ilegible,
   traducción de cada preset a su calidad real y orden de las intensidades cinemáticas.

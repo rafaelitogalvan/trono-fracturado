@@ -9,16 +9,16 @@ import { useCampaignStore } from '../store/useCampaignStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useGameStore } from '../store/useGameStore';
 import { GEO, TILE_HEIGHT, squareToWorld } from './geometry';
+import { Brazier } from './Brazier';
 import { CombatGhosts } from './CombatGhosts';
 import { BoardCoordinates } from './Coordinates';
 import { CombatStage } from './CombatStage';
-import { applyCosmeticAccent, getArenaMaterials } from './materials';
+import { applyCosmeticAccent, getArenaMaterials, tileMaterialFor } from './materials';
 import { probePieceModels } from './models/modelRegistry';
 import { preloadPieceModels } from './models/useModelAvailability';
 import { Piece3D } from './PieceFactory';
 import { RunicIndicators } from './RunicIndicators';
 import { Sparks } from './Sparks';
-import { Torch } from './Torch';
 
 const CORNER = 4.88;
 const MERLON_STEP = 1.08;
@@ -26,8 +26,21 @@ const WALL_BACK_HEIGHT = 0.46;
 const WALL_SIDE_HEIGHT = 0.3;
 const WALL_FRONT_HEIGHT = 0.16;
 
-function Frame(): JSX.Element {
+function rivetOffsets(count: number): number[] {
+  if (count <= 1) return [0];
+  return Array.from({ length: count }, (_, index) => (index - (count - 1) / 2) * 0.18);
+}
+
+const RIVET_SPOTS: [number, number][] = [
+  [-4.7, -4.7],
+  [4.7, -4.7],
+  [-4.7, 4.7],
+  [4.7, 4.7],
+];
+
+function Frame({ quality }: { quality: number }): JSX.Element {
   const materials = useMemo(() => getArenaMaterials(), []);
+  const rivetsPerEdge = useMemo(() => (quality >= 0.7 ? 3 : 1), [quality]);
   const merlons = useMemo(() => {
     const positions: [number, number, number][] = [];
     const backMerlonY = -0.06 + WALL_BACK_HEIGHT / 2 + 0.17;
@@ -43,11 +56,62 @@ function Frame(): JSX.Element {
   return (
     <group name="board-frame">
       <mesh
+        name="frame-plinth"
+        geometry={GEO.box}
+        material={materials.stoneCarved}
+        position={[0, -0.46, 0]}
+        scale={[10.8, 0.24, 10.8]}
+        receiveShadow
+      />
+      <mesh
+        name="frame-step"
+        geometry={GEO.box}
+        material={materials.stone}
+        position={[0, -0.32, 0]}
+        scale={[10.36, 0.14, 10.36]}
+        receiveShadow
+      />
+      <mesh
         name="frame-foundation"
         geometry={GEO.box}
         material={materials.stone}
-        position={[0, -0.28, 0]}
-        scale={[10.2, 0.32, 10.2]}
+        position={[0, -0.24, 0]}
+        scale={[10.2, 0.12, 10.2]}
+        receiveShadow
+      />
+      <mesh
+        name="frame-rail-back"
+        geometry={GEO.box}
+        material={materials.woodRail}
+        position={[0, -0.05, -4.44]}
+        scale={[9.36, 0.18, 0.36]}
+        castShadow
+        receiveShadow
+      />
+      <mesh
+        name="frame-rail-front"
+        geometry={GEO.box}
+        material={materials.woodRail}
+        position={[0, -0.16, 4.44]}
+        scale={[9.36, 0.1, 0.36]}
+        receiveShadow
+      />
+      <mesh
+        name="frame-rail-left"
+        geometry={GEO.box}
+        material={materials.woodRail}
+        position={[-4.44, -0.09, 0]}
+        scale={[0.36, 0.16, 9.36]}
+        castShadow
+        receiveShadow
+      />
+      <mesh
+        name="frame-rail-right"
+        geometry={GEO.box}
+        material={materials.woodRail}
+        position={[4.44, -0.09, 0]}
+        scale={[0.36, 0.16, 9.36]}
+        castShadow
         receiveShadow
       />
       <mesh
@@ -104,9 +168,49 @@ function Frame(): JSX.Element {
         [CORNER, CORNER],
       ].map(([x, z]) => (
         <group key={`${x}-${z}`} name="frame-tower" position={[x, 0, z]}>
-          <mesh geometry={GEO.cylinder} material={materials.stone} position={[0, 0.3, 0]} scale={[1.05, 1.2, 1.05]} castShadow receiveShadow />
+          <mesh geometry={GEO.cylinder} material={materials.stoneCarved} position={[0, 0.3, 0]} scale={[1.05, 1.2, 1.05]} castShadow receiveShadow />
           <mesh geometry={GEO.cylinderTaper} material={materials.merlon} position={[0, 0.98, 0]} scale={[1.1, 0.24, 1.1]} castShadow />
-          <mesh geometry={GEO.torus} material={materials.iron} position={[0, 0.6, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1.02, 1.02, 0.35]} castShadow />
+          <mesh geometry={GEO.torus} material={materials.bronze} position={[0, 0.62, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1.02, 1.02, 0.35]} castShadow />
+        </group>
+      ))}
+      {RIVET_SPOTS.map(([x, z]) => (
+        <group key={`bracket-${x}-${z}`} name="frame-bracket" position={[x * 0.94, -0.02, z * 0.94]}>
+          <mesh
+            geometry={GEO.box}
+            material={materials.iron}
+            position={[0, 0, -z * 0.06]}
+            scale={[0.62, 0.06, 0.14]}
+            castShadow
+          />
+          <mesh
+            geometry={GEO.box}
+            material={materials.iron}
+            position={[-x * 0.06, 0, 0]}
+            scale={[0.14, 0.06, 0.62]}
+            castShadow
+          />
+          {rivetOffsets(rivetsPerEdge).map((offset) => (
+            <mesh
+              key={`rivet-x-${offset}`}
+              name="frame-rivet"
+              geometry={GEO.sphereDetail}
+              material={materials.bronze}
+              position={[offset, 0.04, -z * 0.08]}
+              scale={[0.07, 0.07, 0.07]}
+              castShadow
+            />
+          ))}
+          {rivetOffsets(rivetsPerEdge).map((offset) => (
+            <mesh
+              key={`rivet-z-${offset}`}
+              name="frame-rivet"
+              geometry={GEO.sphereDetail}
+              material={materials.bronze}
+              position={[-x * 0.08, 0.04, offset]}
+              scale={[0.07, 0.07, 0.07]}
+              castShadow
+            />
+          ))}
         </group>
       ))}
     </group>
@@ -121,7 +225,6 @@ export function Board3D(): JSX.Element {
   const ambienceId = useGameStore((state) => state.ambience);
   const selectedCosmetic = useCampaignStore((state) => state.selectedCosmetic);
   const particleQuality = qualityFor(useSettingsStore((state) => state.graphics)).particles;
-  const materials = useMemo(() => getArenaMaterials(), []);
   const squares = useMemo(() => allSquares(), []);
   const ambience = getAmbience(ambienceId);
 
@@ -140,7 +243,7 @@ export function Board3D(): JSX.Element {
 
   return (
     <group name="arena">
-      <Frame />
+      <Frame quality={particleQuality} />
       {squares.map((square: BoardSquare) => {
         const file = square.charCodeAt(0) - 97;
         const rank = Number.parseInt(square[1], 10) - 1;
@@ -151,7 +254,7 @@ export function Board3D(): JSX.Element {
             key={square}
             name={`tile-${square}`}
             geometry={GEO.roundedTile}
-            material={light ? materials.lightTile : materials.darkTile}
+            material={tileMaterialFor(light, square)}
             position={[x, -TILE_HEIGHT / 2, z]}
             receiveShadow
             onClick={(event) => {
@@ -172,10 +275,10 @@ export function Board3D(): JSX.Element {
       ))}
       <CombatGhosts />
       <CombatStage />
-      <Torch position={[-CORNER, 1.32, -CORNER]} seed={1.3} intensity={ambience.torch.intensity} color={ambience.torch.color} />
-      <Torch position={[CORNER, 1.32, -CORNER]} seed={4.7} intensity={ambience.torch.intensity} color={ambience.torch.color} />
-      <Torch position={[-CORNER, 1.32, CORNER]} seed={8.1} intensity={ambience.torch.intensity} color={ambience.torch.color} />
-      <Torch position={[CORNER, 1.32, CORNER]} seed={2.9} intensity={ambience.torch.intensity} color={ambience.torch.color} />
+      <Brazier position={[-CORNER, 1.32, -CORNER]} seed={1.3} intensity={ambience.torch.intensity} color={ambience.torch.color} quality={particleQuality} />
+      <Brazier position={[CORNER, 1.32, -CORNER]} seed={4.7} intensity={ambience.torch.intensity} color={ambience.torch.color} quality={particleQuality} />
+      <Brazier position={[-CORNER, 1.32, CORNER]} seed={8.1} intensity={ambience.torch.intensity} color={ambience.torch.color} quality={particleQuality} />
+      <Brazier position={[CORNER, 1.32, CORNER]} seed={2.9} intensity={ambience.torch.intensity} color={ambience.torch.color} quality={particleQuality} />
       <Sparks quality={particleQuality} />
     </group>
   );
