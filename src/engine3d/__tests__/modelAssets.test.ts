@@ -42,14 +42,23 @@ function readGlb(name: string): { json: GltfJson; byteLength: number } {
   return { json: json as GltfJson, byteLength: buffer.byteLength };
 }
 
-const PUBLISHED = ['pawn', 'king', 'bishop'] as const;
+const PUBLISHED = ['pawn', 'king', 'bishop', 'knight', 'queen', 'rook'] as const;
+
+const TYPE_BY_NAME: Record<(typeof PUBLISHED)[number], 'p' | 'k' | 'b' | 'n' | 'q' | 'r'> = {
+  pawn: 'p',
+  king: 'k',
+  bishop: 'b',
+  knight: 'n',
+  queen: 'q',
+  rook: 'r',
+};
 
 describe('engine3d · modelos .glb publicados', () => {
   it('cada archivo publicado está en la ruta que espera el cargador', () => {
     for (const name of PUBLISHED) {
-      expect(modelPath(name === 'pawn' ? 'p' : name === 'king' ? 'k' : 'b')).toBe(`/models/${name}.glb`);
+      expect(modelPath(TYPE_BY_NAME[name])).toBe(`/models/${name}.glb`);
     }
-    expect(PIECE_TYPES.filter((type) => ['p', 'b', 'k'].includes(type))).toEqual(['p', 'b', 'k']);
+    expect(PIECE_TYPES).toEqual(['p', 'r', 'n', 'b', 'q', 'k']);
   });
 
   for (const name of PUBLISHED) {
@@ -83,12 +92,13 @@ describe('engine3d · modelos .glb publicados', () => {
     });
   }
 
-  it('las piezas sin .glb conservan el respaldo esculpido', () => {
+  it('las seis clases tienen su modelo publicado', () => {
     const published = new Set<string>(PUBLISHED);
     const pending = PIECE_TYPES.filter(
       (type) => !published.has(modelPath(type).replace('/models/', '').replace('.glb', '')),
     );
-    expect(pending).toEqual(['r', 'n', 'q']);
+    expect(pending).toEqual([]);
+    expect(published.size).toBe(6);
   });
 
   it('la normalización y el tinte de facción comparten contrato numérico', () => {

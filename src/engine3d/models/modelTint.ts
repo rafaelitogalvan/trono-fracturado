@@ -92,17 +92,16 @@ export function rootScaleFor(type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'): number {
 
 export function measureModelBounds(root: THREE.Object3D): THREE.Box3 {
   root.updateMatrixWorld(true);
-  const box = new THREE.Box3();
-  const local = new THREE.Box3();
+  const box = new THREE.Box3().setFromObject(root);
+  const joints = new THREE.Box3();
+  const point = new THREE.Vector3();
+  let count = 0;
   root.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.geometry) return;
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    const bounds = mesh.geometry.boundingBox;
-    if (!bounds) return;
-    local.copy(bounds).applyMatrix4(mesh.matrixWorld);
-    box.union(local);
+    if (!(child as THREE.Bone).isBone) return;
+    count += 1;
+    joints.expandByPoint(point.setFromMatrixPosition(child.matrixWorld));
   });
+  if (count > 1 && Number.isFinite(joints.min.y)) box.union(joints);
   return box;
 }
 

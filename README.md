@@ -39,7 +39,7 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # typecheck (tsc -b) + build de producción
 npm run preview    # sirve el build
-npm test           # suite completa (228 pruebas)
+npm test           # suite completa (239 pruebas)
 npm run lint       # oxlint
 ```
 
@@ -200,26 +200,41 @@ Los anillos emisivos (`Torus`/`Ring`) desaparecieron de las bases y de los bácu
 aparece en incrustaciones rectangulares y en los ojos, y los emisivos bajaron a 1,25-1,6 para no
 reventar el tone mapping.
 
-**Modelos externos** (`engine3d/ModelPiece.tsx`): `pawn.glb`, `king.glb` y `bishop.glb` ya están publicados
-en `public/models/`; `rook.glb`, `knight.glb` y `queen.glb` siguen usando la silueta esculpida y se cargan
-solos en cuanto aparezcan esos tres archivos. Cada instancia se clona con `SkeletonUtils.clone`, así que las
+**Modelos externos** (`engine3d/ModelPiece.tsx`): las seis clases están publicadas en `public/models/`
+(`pawn`, `rook`, `knight`, `bishop`, `queen`, `king`), así que el tablero ya se dibuja con modelos Mixamo
+reales; las siluetas esculpidas quedan como respaldo si un archivo falta, falla o se retira. Cada instancia se clona con `SkeletonUtils.clone`, así que las
 32 piezas tienen esqueleto y mezclador independientes; `useAnimations` arranca `idle` en bucle **con un
 desfase inicial aleatorio** para que el ejército no respire al unísono, cambia a `walk` durante la marcha y
 dispara `attack`/`death` con `LoopOnce` + `clampWhenFinished = true` sincronizados con los actos del
 `CombatDirector`.
 
-El tamaño se mide **sobre la geometría** (`measureModelBounds`), no sobre el `Box3` del `SkinnedMesh`: antes
-de que el mezclador pose el esqueleto, las `boneMatrices` están a cero y el `boundingBox` calculado por Three
-colapsa a un punto. Esos rigs Mixamo traen `Armature` con escala `0.01` bajo un nodo de escena de ~0.85, de
-modo que una malla de 1,8 unidades se dibujaba a **0,015 unidades** (invisible) y además se descartaba por
-frustum culling con la esfera degenerada. Por eso el cargador mide la caja de la geometría, aplica la escala
-resultante (≈ 87× en estos archivos) y desactiva `frustumCulled` en todas las mallas del clon. Si la medida
-sale degenerada se usa `MIXAMO_FALLBACK_SCALE` (0.0135) y, si aun así la instancia no alcanza el 40 % de la
-altura objetivo, se lanza un error que devuelve la pieza a su escultura en lugar de dejarla invisible.
+El tamaño se mide con `measureModelBounds`, que une la caja del `SkinnedMesh` (Three la calcula con
+`getVertexPosition`, es decir, con la misma piel que el shader) con la caja de las posiciones de los huesos.
+Hacen falta las dos porque cada archivo tiene una particularidad: en `pawn`/`king`/`bishop` la malla incluye
+armadura por encima del hueso de la cabeza, mientras que la dama trae el bind pose horizontal (su malla mide
+0,21 de alto pero su esqueleto 1,68). Con la unión, los seis modelos caen en una banda de escala de 0,69× a
+0,80× y quedan a 1,35 unidades locales (0,91–1,20 en el mundo, con la escala de clase):
+
+| Modelo | Medida de origen | Escala | Local | Mundo |
+| --- | --- | --- | --- | --- |
+| `pawn.glb` | 1.806 | ×0.747 | 1.350 | 0.908 |
+| `king.glb` | 1.820 | ×0.742 | 1.350 | 1.196 |
+| `bishop.glb` | 1.777 | ×0.760 | 1.350 | 1.018 |
+| `knight.glb` | 1.844 | ×0.732 | 1.350 | 0.996 |
+| `queen.glb` | 1.681 | ×0.803 | 1.350 | 1.129 |
+| `rook.glb` | 1.951 | ×0.692 | 1.350 | 1.041 |
+
+Los rigs Mixamo vienen con `Armature` a escala `0.01` y una rotación de 90° en el nodo de malla, de modo que
+la geometría local no está en el espacio del render. El `SkinnedMesh` hereda además una `boundingSphere`
+dimensionada en ese espacio local, y con ella el frustum la descartaba en cuanto la cámara se movía: por eso
+`hardenMeshes` pone `frustumCulled = false` en todas las mallas del clon. Si la medida sale degenerada se usa
+`MIXAMO_FALLBACK_SCALE` (0.0135) y, si la instancia final no alcanza el 40 % de la altura objetivo, se lanza
+un error que devuelve la pieza a su escultura en lugar de dejarla invisible. Estas cifras están cubiertas por
+`modelScale.test.ts`, que carga los `.glb` reales y verifica la escala (sin Three/WebGL).
 
 | Ajuste | Valor |
 | --- | --- |
-| Altura normalizada | 1.35 unidades de tablero medidas sobre la geometría (escala por clase en el nodo raíz) |
+| Altura normalizada | 1.35 unidades de tablero (malla ∪ esqueleto), escala por clase en el nodo raíz |
 | Frustum culling | desactivado en todas las mallas del clon |
 | Escala de respaldo | 0.0135 si la caja de geometría es degenerada |
 | Frente del rig | `+Z` verificado con los huesos `LeftToeBase`/`Toe_End` de los tres Mixamo |
@@ -359,7 +374,7 @@ lista de efectos según clase de atacante, jaque, mate o enroque. Si el navegado
 
 ```
 npm run build   # tsc -b estricto + build de Vite
-npm test        # 228 pruebas
+npm test        # 239 pruebas
 npx oxlint      # 0 errores, 0 avisos
 ```
 
@@ -421,8 +436,12 @@ npx oxlint      # 0 errores, 0 avisos
   hacia el centro, desfase aleatorio de `idle`, `attack`/`death` en `LoopOnce` con congelación final,
   `walk`/`idle` en bucle, parada del mezclador, estados `unknown`/`present`/`absent` del registro y
   `ModelBoundary` con respaldo.
-- 6 pruebas de los `.glb` publicados: contenedor glTF 2.0 válido, esqueleto con más de 20 huesos, mallas
-  con material, los cuatro clips y el respaldo esculpido para torre, caballo y dama.
+- 8 pruebas de los `.glb` publicados: contenedor glTF 2.0 válido, esqueleto con más de 20 huesos, mallas
+  con material, los cuatro clips de los seis modelos y las seis clases con archivo propio.
+- 7 pruebas de escala con los archivos reales: cargan los seis `.glb` con `GLTFLoader` (sin texturas),
+  verifican que la medida de origen está entre 1,2 y 2,6, que la escala aplicada queda entre 0,4 y 2,5 (ni
+  diminuta ni gigante), que la altura final es 1.35 con la pieza asentada en `y ≈ 0`, que el esqueleto mide
+  1,05–1,6 y que la altura en el mundo cae en 0,55–1,45; además comprueban los cuatro clips de cada archivo.
 - 5 pruebas de escena de ambientación: paleta de luces por capítulo, interpolación de niebla y fondo,
   conmutación de clima con su número de instancias, ausencia de partículas y animación de la lluvia.
 

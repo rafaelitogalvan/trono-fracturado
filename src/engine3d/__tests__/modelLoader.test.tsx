@@ -104,31 +104,31 @@ describe('engine3d · cargador de modelos .glb', () => {
     expect(normalizeModelHeight(other, 1, 0.5)).toBe(0.5);
   });
 
-  it('mide la geometría cuando el esqueleto aún no está posado', () => {
-    const rig = new THREE.Group();
-    rig.scale.setScalar(0.85);
-    const armature = new THREE.Group();
-    armature.scale.setScalar(0.01);
-    rig.add(armature);
+  it('une la caja de la malla con la de los huesos para medir la figura', () => {
+    const root = new THREE.Group();
+    root.add(meshAt(1));
+    const low = new THREE.Bone();
+    const high = new THREE.Bone();
+    high.position.set(0, 3, 0);
+    root.add(low, high);
 
-    const hip = new THREE.Bone();
-    hip.position.set(0, -0.954, -100.029);
-    const skinned = new THREE.SkinnedMesh(
-      new THREE.BoxGeometry(0.6, 1.8, 0.6),
-      new THREE.MeshStandardMaterial(),
-    );
-    skinned.add(hip);
-    skinned.bind(new THREE.Skeleton([hip]));
-    armature.add(skinned);
+    const measured = measureModelBounds(root);
+    expect(measured.min.y).toBeCloseTo(0, 4);
+    expect(measured.max.y).toBeCloseTo(3, 4);
 
-    const measured = measureModelBounds(rig).getSize(new THREE.Vector3()).y;
-    expect(measured).toBeCloseTo(1.8 * 0.0085, 4);
+    const scale = normalizeModelHeight(root);
+    expect(scale).toBeCloseTo(1.35 / 3, 4);
 
-    const scale = normalizeModelHeight(rig);
-    const settled = measureModelBounds(rig);
-    expect(scale).toBeGreaterThan(50);
+    const settled = measureModelBounds(root);
     expect(settled.getSize(new THREE.Vector3()).y).toBeCloseTo(1.35, 3);
     expect(settled.min.y).toBeCloseTo(0, 4);
+  });
+
+  it('mide solo la malla cuando el modelo no trae esqueleto', () => {
+    const root = new THREE.Group();
+    root.add(meshAt(2));
+    expect(measureModelBounds(root).getSize(new THREE.Vector3()).y).toBeCloseTo(2, 4);
+    expect(measureModelBounds(root).min.y).toBeCloseTo(0, 4);
   });
 
   it('desactiva el frustum culling del rig para que no desaparezca al mover la cámara', () => {
