@@ -490,6 +490,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       activeEvent: next ?? null,
       eventQueue: rest,
       isResolving: Boolean(next),
+      ...(next ? {} : { selected: null, legalTargets: [] }),
     });
     if (!next) {
       void get().requestBotMove();
@@ -497,7 +498,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   },
 
   skipCinematics: () => {
-    set({ eventQueue: [], activeEvent: null, isResolving: false });
+    set({ eventQueue: [], activeEvent: null, isResolving: false, selected: null, legalTargets: [] });
     void get().requestBotMove();
   },
 

@@ -21,12 +21,13 @@ export function RunicIndicators(): JSX.Element {
   const selected = useGameStore((state) => state.selected);
   const legalTargets = useGameStore((state) => state.legalTargets);
   const lastMove = useGameStore((state) => state.lastMove);
+  const isResolving = useGameStore((state) => state.isResolving);
   const materials = useMemo(() => getArenaMaterials(), []);
   const groupRef = useRef<THREE.Group>(null);
 
   const indicators = useMemo(() => {
     const items: Indicator[] = [];
-    if (lastMove) {
+    if (lastMove && !isResolving) {
       if (lastMove.from !== selected) items.push({ key: `last-${lastMove.from}`, square: lastMove.from, kind: 'last' });
       if (lastMove.to !== selected) items.push({ key: `last-${lastMove.to}`, square: lastMove.to, kind: 'last' });
     }
@@ -39,7 +40,7 @@ export function RunicIndicators(): JSX.Element {
       });
     }
     return items;
-  }, [lastMove, legalTargets, selected]);
+  }, [lastMove, legalTargets, selected, isResolving]);
 
   useFrame(({ clock }) => {
     const group = groupRef.current;
@@ -49,20 +50,19 @@ export function RunicIndicators(): JSX.Element {
       const kind = child.userData.kind as IndicatorKind | undefined;
       const phase = (child.userData.phase as number) ?? 0;
       if (kind === 'select') {
-        const pulse = 1 + Math.sin(t * 2.4) * 0.035;
-        child.scale.setScalar(pulse);
-        child.rotation.y = t * 0.35;
-      } else if (kind === 'move') {
-        child.scale.setScalar(0.94 + Math.sin(t * 2.8 + phase) * 0.07);
-        child.rotation.y = t * 0.6 + phase;
-      } else if (kind === 'capture') {
-        const pulse = (Math.sin(t * 3.6 + phase) + 1) / 2;
-        child.scale.setScalar(0.96 + pulse * 0.12);
-        child.rotation.y = -t * 0.9 + phase;
-      } else if (kind === 'last') {
-        child.scale.setScalar(1);
-        child.rotation.y = 0;
+        child.scale.setScalar(1 + Math.sin(t * 2.2) * 0.012);
+        continue;
       }
+      if (kind === 'move') {
+        child.scale.setScalar(0.94 + Math.sin(t * 2.6 + phase) * 0.05);
+        continue;
+      }
+      if (kind === 'capture') {
+        const pulse = (Math.sin(t * 3.4 + phase) + 1) / 2;
+        child.scale.setScalar(0.96 + pulse * 0.06);
+        continue;
+      }
+      child.scale.setScalar(1);
     }
   });
 
@@ -74,16 +74,24 @@ export function RunicIndicators(): JSX.Element {
         if (indicator.kind === 'select') {
           return (
             <group key={indicator.key} position={[x, y, z]} userData={{ kind: 'select', phase: 0 }}>
-              <mesh geometry={GEO.ringLarge} material={materials.goldRing} rotation={[-Math.PI / 2, 0, 0]} />
-              <mesh geometry={GEO.arc} material={materials.goldRing} rotation={[-Math.PI / 2, 0, 0]} scale={1.18} />
+              <mesh
+                name="marker-select"
+                geometry={GEO.markerQuad}
+                material={materials.goldRing}
+                rotation={[-Math.PI / 2, 0, 0]}
+              />
             </group>
           );
         }
         if (indicator.kind === 'capture') {
           return (
             <group key={indicator.key} position={[x, y, z]} userData={{ kind: 'capture', phase: index * 0.8 }}>
-              <mesh geometry={GEO.ringLarge} material={materials.crimsonRing} rotation={[-Math.PI / 2, 0, 0]} />
-              <mesh geometry={GEO.arc} material={materials.crimsonRing} rotation={[-Math.PI / 2, 0, 0]} scale={1.22} />
+              <mesh
+                name="marker-capture"
+                geometry={GEO.markerRing}
+                material={materials.crimsonRing}
+                rotation={[-Math.PI / 2, 0, 0]}
+              />
             </group>
           );
         }
@@ -92,20 +100,22 @@ export function RunicIndicators(): JSX.Element {
             <group key={indicator.key} position={[x, y - 0.004, z]} userData={{ kind: 'last', phase: 0 }}>
               <mesh
                 name="last-move-plate"
-                geometry={GEO.box}
+                geometry={GEO.markerPlate}
                 material={materials.lastMovePlate}
-                position={[0, -0.014, 0]}
-                scale={[0.9, 0.004, 0.9]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                position={[0, -0.012, 0]}
               />
-              <mesh geometry={GEO.ring} material={materials.goldRing} rotation={[-Math.PI / 2, 0, 0]} />
-              <mesh geometry={GEO.arc} material={materials.goldRing} rotation={[-Math.PI / 2, 0, 0]} scale={1.06} />
             </group>
           );
         }
         return (
           <group key={indicator.key} position={[x, y, z]} userData={{ kind: 'move', phase: index * 0.55 }}>
-            <mesh geometry={GEO.arc} material={materials.arcaneRing} rotation={[-Math.PI / 2, 0, 0]} />
-            <mesh geometry={GEO.ring} material={materials.arcaneRing} rotation={[-Math.PI / 2, 0, 0]} scale={0.42} />
+            <mesh
+              name="marker-move"
+              geometry={GEO.markerDot}
+              material={materials.arcaneRing}
+              rotation={[-Math.PI / 2, 0, 0]}
+            />
           </group>
         );
       })}

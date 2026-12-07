@@ -432,6 +432,34 @@ export class EffectsPool {
     }
   }
 
+  reset(): void {
+    for (const particle of this.debris) particle.life = 0;
+    this.dummy.position.set(0, -50, 0);
+    this.dummy.rotation.set(0, 0, 0);
+    this.dummy.scale.setScalar(0);
+    this.dummy.updateMatrix();
+    for (let index = 0; index < this.debris.length; index += 1) {
+      this.debrisMesh.setMatrixAt(index, this.dummy.matrix);
+    }
+    this.debrisMesh.instanceMatrix.needsUpdate = true;
+    for (const slot of this.projectileSlots) {
+      slot.active = false;
+      slot.mesh.visible = false;
+    }
+    for (const slot of this.shockwaveSlots) {
+      slot.active = false;
+      slot.mesh.visible = false;
+    }
+    for (const slot of this.trailSlots) {
+      slot.active = false;
+      slot.mesh.visible = false;
+    }
+    for (const slot of this.flashSlots) {
+      slot.active = false;
+      slot.light.intensity = 0;
+    }
+  }
+
   dispose(): void {
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();

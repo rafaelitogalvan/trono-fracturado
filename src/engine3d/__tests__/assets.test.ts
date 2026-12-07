@@ -102,8 +102,11 @@ describe('engine3d · materiales y facciones', () => {
     expect(arena.bronze.metalness).toBeGreaterThan(0.8);
     expect(arena.flame.transparent).toBe(true);
     expect(arena.flame.blending).toBe(THREE.AdditiveBlending);
-    expect(arena.arcaneRing.blending).toBe(THREE.AdditiveBlending);
-    expect(arena.crimsonRing.blending).toBe(THREE.AdditiveBlending);
+    for (const marker of [arena.goldRing, arena.arcaneRing, arena.crimsonRing, arena.lastMovePlate]) {
+      expect(marker.blending).toBe(THREE.NormalBlending);
+      expect(marker.opacity).toBeLessThan(0.6);
+      expect(marker.toneMapped).toBe(true);
+    }
   });
 
   it('reparte las casillas en variantes tonales deterministas', () => {

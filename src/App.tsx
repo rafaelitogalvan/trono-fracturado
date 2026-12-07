@@ -13,8 +13,8 @@ import { useSettingsStore, applyUiScale, syncAudio } from './store/useSettingsSt
 import { BattleDock } from './ui/BattleDock';
 import { BattlePanel } from './ui/BattlePanel';
 import { Board2D } from './ui/Board2D';
-import { ChapterSelect } from './ui/ChapterSelect';
-import { CinematicScreen } from './ui/CinematicScreen';
+import { CampaignMap } from './ui/CampaignMap';
+import { StoryCutscene } from './ui/StoryCutscene';
 import { ClassicSetup } from './ui/ClassicSetup';
 import { GameHUD } from './ui/GameHUD';
 import { LastMovePill } from './ui/LastMovePill';
@@ -163,7 +163,7 @@ export default function App(): JSX.Element {
   const renderCinematic = (kind: 'prologue' | 'epilogue'): JSX.Element | null => {
     if (!chapter) return null;
     return (
-      <CinematicScreen
+      <StoryCutscene
         chapter={chapter}
         mode={kind}
         report={report}
@@ -222,7 +222,7 @@ export default function App(): JSX.Element {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <ChapterSelect
+            <CampaignMap
               onOpen={startChapter}
               onBack={() => {
                 setScreen('menu');

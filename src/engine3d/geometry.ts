@@ -362,9 +362,10 @@ export const GEO = {
   swordGuard: new THREE.BoxGeometry(0.28, 0.035, 0.05),
   pyramid: new THREE.ConeGeometry(0.5, 1, 4),
   pyramidTall: new THREE.ConeGeometry(0.5, 1, 4),
-  ring: new THREE.RingGeometry(0.3, 0.42, 48),
-  ringLarge: new THREE.RingGeometry(0.36, 0.47, 56),
-  arc: new THREE.RingGeometry(0.3, 0.36, 32, 1, 0, Math.PI * 1.55),
+  markerQuad: new THREE.PlaneGeometry(0.92, 0.92),
+  markerRing: new THREE.RingGeometry(0.3, 0.38, 40),
+  markerDot: new THREE.CircleGeometry(0.14, 24),
+  markerPlate: new THREE.PlaneGeometry(0.86, 0.86),
 } as const;
 
 export type GeometryKey = keyof typeof GEO;

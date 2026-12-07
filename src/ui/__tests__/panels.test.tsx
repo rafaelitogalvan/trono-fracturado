@@ -6,6 +6,7 @@ import { useGameStore } from '../../store/useGameStore';
 import { dockAction } from '../hudStatus';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { BattleDock } from '../BattleDock';
+import { BattleLoadingOverlay } from '../BattleLoadingOverlay';
 import { LastMovePill } from '../LastMovePill';
 import { PauseMenu } from '../PauseMenu';
 import { ResultsModal } from '../ResultsModal';
@@ -235,6 +236,18 @@ describe('interfaz · rediseño de la pantalla de batalla', () => {
     expect(text).toContain('1 / 1');
     expect(text).toContain('Cerrar revisión');
     expect(text).toContain('Revisión de la crónica');
+  });
+
+  it('despliega los ejércitos mientras cargan los modelos', () => {
+    const html = renderToString(
+      createElement(BattleLoadingOverlay, { progress: 0.5, ready: false, loaded: 3, total: 6 }),
+    ).replace(/<!-- -->/g, '');
+    expect(html).toContain('Desplegando ejércitos en el campo de batalla…');
+    expect(html).toContain('width:50%');
+    expect(html).toContain('3 de ');
+    expect(html).toContain('battle-loading-bar');
+    expect(html).toContain('aria-valuenow="50"');
+    expect(renderToString(createElement(BattleLoadingOverlay, { progress: 1, ready: true, loaded: 6, total: 6 }))).toBe('');
   });
 
   it('no pinta nada fuera del navegador con el tema', () => {

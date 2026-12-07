@@ -242,13 +242,20 @@ export class CombatDirector {
   private finish(run: RunningEvent): void {
     this.restore(run);
     this.running = null;
+    this.purge();
     useGameStore.getState().completeActiveEvent();
   }
 
   private abort(): void {
     if (this.running) this.restore(this.running);
     this.running = null;
+    this.purge();
+  }
+
+  private purge(): void {
     ghostRegistry.clear();
+    this.ghostHandles.clear();
+    this.effects?.reset();
     cameraDirective.clearShot();
   }
 

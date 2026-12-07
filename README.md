@@ -3,7 +3,7 @@
 Ajedrez táctico con estética de fantasía medieval oscura. Motor de reglas FIDE determinista, IA con
 minimax y poda alfa-beta, y un diorama 3D procedural con piezas articuladas.
 
-**Estado: Fases 1 a 5 completadas y pantalla de batalla rediseñada.**
+**Estado: Fases 1 a 5 completadas, pantalla de batalla rediseñada y modo historia convertido en mapa de campaña con retratos reales y cinemáticas de diálogo.**
 
 - **Fase 1** — reglas FIDE, IA, store con cola cinemática, interfaz jugable.
 - **Fase 2** — escena 3D con iluminación física, post-procesado, tablero diorama con texturas
@@ -39,7 +39,7 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # typecheck (tsc -b) + build de producción
 npm run preview    # sirve el build
-npm test           # suite completa (312 pruebas)
+npm test           # suite completa (343 pruebas)
 npm run lint       # oxlint
 ```
 
@@ -67,6 +67,7 @@ src/
 │   ├── boardLabels.ts    # Coordenadas diegéticas a–h / 1–8 orientadas por bando
 │   ├── Coordinates.tsx   # Etiquetas planas sobre el marco del tablero
 │   ├── ModelPiece.tsx    # Carga híbrida de `.glb` con clon, escala y clips
+│   ├── models/modelPreload.ts # Precarga de los seis `.glb` con progreso observable
 │   ├── PieceFactory.tsx  # Piezas articuladas por facción, pedestal y emblema
 │   ├── rig.ts            # Nombres de nodos del rig (contrato para la Fase 3)
 │   ├── geometry.ts       # Catálogo de geometrías compartidas y layout del tablero
@@ -117,6 +118,10 @@ src/
     ├── BattlePanel.tsx   # Panel plegable: capturas, moral, objetivo y crónica SAN
     ├── LastMovePill.tsx  # Última jugada siempre visible
     ├── hudStatus.ts      # Funciones puras de estado del HUD y resumen de batalla
+    ├── CampaignMap.tsx   # Pergamino interactivo con nodos, sellos y tarjeta de misión
+    ├── StoryCutscene.tsx # Diálogo cinemático con retratos, máquina de escribir y sonido
+    ├── PortraitAvatar.tsx # Retrato real (`webp`/`jpg`) con respaldo pictórico
+    ├── BattleLoadingOverlay.tsx # Despliegue de ejércitos con barra de progreso
     ├── SettingsPanel.tsx / PauseMenu.tsx / ResultsModal.tsx / ReviewPanel.tsx
     └── ThemeSetter.tsx   # Escala de interfaz y preset gráfico en el documento
 ```
@@ -437,9 +442,29 @@ autoridad de legalidad.
 capítulos en cadena. `useCampaignStore` añade la máquina de fases `menu → prologue → battle → epilogue`
 y entrega la recompensa del capítulo una sola vez.
 
-**Cinemáticas.** `ui/CinematicScreen.tsx` compone retratos SVG generados por código
-(`ui/Portrait.tsx`, sin imágenes externas), diálogos con efecto de máquina de escribir y un informe de
-batalla que muestra jugadas registradas, reliquia obtenida y el cierre de la crónica.
+**Mapa de campaña.** `ui/CampaignMap.tsx` sustituye la cuadrícula de tarjetas por un pergamino oscuro
+dibujado en SVG (`campaign/atlas.ts`): relieve de montañas, ríos, un río de lava, contornos, grano con
+`feTurbulence`, fortalezas, catedral y ciudadela, y un **sendero punteado** (`routePath`) que une los cinco
+capítulos en orden. Cada capítulo es un nodo interactivo con su sello heráldico y tres estados —
+`Completado` con estandarte dorado, `Disponible` con pulso luminoso y marcador de ejército, `Sellado` con
+candado y niebla— resueltos por la función pura `nodeState(completed, unlocked)`. Al seleccionar un nodo se
+abre la **tarjeta de misión**: retrato del comandante rival, objetivo táctico (`Mate`, `Caza al
+Comandante`), dificultad y ELO del perfil, ambiente, recompensa, mejor marca y `Iniciar Capítulo`.
+
+**Retratos reales.** `ui/PortraitAvatar.tsx` carga `/portraits/alistair.webp`, `vespera.webp` y
+`malakor.webp` con cadena de respaldo `.jpg` y `onError` automático; si no hay archivo, dibuja el retrato
+pictórico de `ui/Portrait.tsx` dentro de un marco circular de bronce/obsidiana con viñeta y sombreado. El
+mismo componente se usa en el HUD de batalla, en la tarjeta de misión y en las cinemáticas, así que el
+juego nunca enseña una imagen rota. (Los archivos actuales son JPEG de 2048² ≈ 3,2 MB cada uno; conviene
+recomprimirlos a WebP ~1024² antes del APK.)
+
+**Cinemáticas de diálogo.** `ui/StoryCutscene.tsx` presenta 3–4 líneas de apertura y 2 de cierre por
+capítulo sobre un fondo atmosférico propio de la región (paso, puente de lava, fortaleza, catedral,
+ciudadela). Los dos interlocutores aparecen en grande a izquierda y derecha con retratos reales: el que
+habla se ilumina y avanza, el otro se atenúa. La caja inferior muestra nombre y título, el texto se escribe
+con `useTypewriter` (acelerable con un clic o `Continuar`), suena un `page` por línea y toques suaves de
+`tap` durante el tecleo, y siempre queda visible `Saltar escena`. Al terminar el prólogo entra directamente
+a la batalla; el epílogo añade el informe con reliquia y cierre de la crónica.
 
 **Reliquias.** Cada capítulo desbloquea un acabado (`campaign/cosmetics.ts`). El elegido se aplica en
 caliente a los materiales emisivos de la facción del jugador (`applyCosmeticAccent`), de modo que las
@@ -473,29 +498,32 @@ termina con `endReason: 'timeout'`.
 
 ## Audio procedural (Fase 5)
 
-`audio/SoundEngine.ts` sintetiza todo con Web Audio API, sin `.mp3`:
+`audio/SoundEngine.ts` sintetiza todo con Web Audio API, sin `.mp3` y **sin ningún oscilador continuo en
+reposo**: no hay dron de ambiente. El canal de música existe como bus aparte y permanece en silencio hasta
+un evento épico (jaque, jaque mate, victoria o derrota), que es cuando suena el cuerno o la fanfarria; el
+resto del tiempo el silencio es total.
 
-| Efecto | Síntesis |
+| Efecto | Capas de síntesis |
 | --- | --- |
-| Piedra al mover | Ruido filtrado en paso bajo + seno grave con caída rápida |
-| Choque de acero | Ruido en paso alto + FM cuadrada y triangular + golpe de seno |
-| Descarga arcana | Barrido de sierra y seno con ruido en banda resonante |
-| Asedio | Seno de 74 → 34 Hz, ruido filtrado y cuerpo triangular |
-| Cuerno de guerra | Tres sierras/diapa en acorde abierto con ataque lento |
-| Fanfarria | Arpegio de cuatro notas con armónicos escalonados 130 ms |
-| Derrota | Progresión descendente de sierras |
-| Coronación | Barrido ascendente de seno y triángulo |
+| Piedra al mover | Ruido paso bajo con barrido 620→180 Hz, cuerpo de madera en banda 268 Hz (Q 7), transitorio agudo de 28 ms y sub-seno 92→54 Hz |
+| Selección (`tap`) | Ráfaga en banda 1480 Hz (Q 5), triángulo 348→236 Hz y sub 132→96 Hz, todo por debajo de 80 ms |
+| Choque de acero | Cuatro parciales inarmónicos de 528 Hz (×1, ×2.41, ×3.86, ×5.32) desafinados y escalonados, ruido paso alto, cuerpo en banda y golpe sub 144→46 Hz |
+| Descarga arcana | Barrido de sierra y seno, triángulo descendente y ruido en banda resonante con barrido |
+| Asedio | Seno 78→32 Hz, ruido paso bajo con barrido, cuerpo triangular y rattle metálico |
+| Cuerno de guerra | Dos sierras a quinta (174.6 / 261.6 Hz), triángulo de quinta y aire en banda 700 Hz |
+| Fanfarria | Arpegio de cuatro notas con triángulo y octava senoidal escalonada 120 ms |
+| Pergamino (`page`) | Ruido en banda 2200→900 Hz y seno suave 720→640 Hz para la máquina de escribir |
 
 El `AudioContext` se crea y reanuda en la primera interacción (`pointerdown` o `keydown`), el volumen y el
 silencio persisten en `localStorage`, y `audio/cues.ts` traduce cada `MoveRecord` y cada desenlace a una
-lista de efectos según clase de atacante, jaque, mate o enroque. Si el navegador no expone
-`AudioContext`, el motor simplemente no suena.
+lista de efectos según clase de atacante, jaque, mate o enroque. `useSoundBridge` añade el toque de
+selección al pulsar una pieza. Si el navegador no expone `AudioContext`, el motor simplemente no suena.
 
 ## Verificación
 
 ```
 npm run build   # tsc -b estricto + build de Vite
-npm test        # 312 pruebas
+npm test        # 343 pruebas
 npx oxlint      # 0 errores, 0 avisos
 ```
 
@@ -505,7 +533,8 @@ npx oxlint      # 0 errores, 0 avisos
   presupuesto de tiempo, PV, FEN inválido).
 - 6 pruebas de perft y de integridad del tablero (make/unmake ida y vuelta).
 - 18 pruebas de store y contrato cinemático (bloqueo de turno, coronación en dos pasos, jaque mate,
-  reanudación tras la animación, respuesta de la IA, deshacer).
+  reanudación tras la animación, respuesta de la IA, deshacer y liberación de la selección al terminar o
+  saltar la cinemática).
 - 8 pruebas de render (SSR) del menú, tablero, HUD, panel, selector de capítulos, configuración
   clásica, pantalla cinemática y los cinco retratos vectoriales.
 - 7 pruebas de layout 3D (mapeo de casillas, simetría, presets de cámara, rig).
@@ -537,17 +566,29 @@ npx oxlint      # 0 errores, 0 avisos
 - 10 pruebas de batalla de campaña y reloj en el store: misión propagada, victoria por captura, partida
   viva, repetición con la misma configuración, capítulos reales, tiempo del comandante y derrota por
   tiempo.
-- 12 pruebas de audio: motor sin `AudioContext`, construcción de nodos por efecto, reanudación en la
-  primera interacción, acotado y notificación de volumen, silencio y liberación; más el mapa de
-  eventos (piedra, captura por clase, jaque, mate, coronación, enroque y desenlace).
+- 14 pruebas de audio: motor sin `AudioContext`, construcción de nodos por efecto, reanudación en la
+  primera interacción, acotado y notificación de volumen, silencio y liberación, canal de música mudo hasta
+  un evento épico, capas cortas de selección y pergamino; más el mapa de eventos (piedra, captura por
+  clase, jaque, mate, coronación, enroque y desenlace).
 - 6 pruebas del layout: anclaje al viewport con `position: fixed`, insets seguros y grid
   `minmax(0, 1fr)` de tres filas; ausencia de desbordamiento horizontal (`max-width: 100vw`, `box-sizing`,
   `min-width: 0` en escenario y lienzo); diorama con `flex: 1 1 auto` y `aspect-ratio: auto`, variante
   `.has-panel`, píldora de la última jugada, barra inferior y puntos de ruptura.
-- 18 pruebas de escena del diorama: además de las anteriores, muro frontal rebajado por debajo de las
+- 20 pruebas de escena del diorama: además de las anteriores, muro frontal rebajado por debajo de las
   losas, ausencia de almenas frontales, cero aros `Torus`/`Ring` en las 32 piezas, seis alturas distintas,
   pedestal de facción, emblemas visibles por defecto y ocultos durante la cinemática, braseros completos con
-  ascuas apagadas en `Bajo` y bastidor con carril de madera y remaches.
+  ascuas apagadas en `Bajo`, bastidor con carril de madera y remaches, marcadores planos de selección,
+  destino y captura y última jugada oculta durante el combate.
+- 8 pruebas del atlas de campaña: un nodo por capítulo en orden, reparto sin solapamientos, avance de la
+  ruta, terreno de cada región, sendero continuo, resolución por id, estado de los sellos y diálogo
+  suficiente (3–4 líneas de apertura y ≥2 de cierre) en los cinco capítulos.
+- 10 pruebas de la historia en SSR: fuentes `webp`/`jpg` de los retratos, imagen con marco circular,
+  respaldo pictórico sin archivo, atenuación del interlocutor, pergamino con cinco nodos y sendero, tarjeta
+  de misión, crónica vacía con un solo capítulo disponible, prólogo con hablante activo y epílogo con
+  informe y reliquia.
+- 6 pruebas de la precarga de modelos: arranque silencioso, los seis archivos en memoria, progreso
+  monótono hasta el 100 %, reutilización de la carga en vuelo, 404 que deja el modelo como escultura y
+  reinicio limpio.
 - 5 pruebas del duelo cuerpo a cuerpo: distancia de guardia, giro del defensor, caída sobre el tablero,
   clips `attack`/`hit`/`death` y chispas en el contacto.
 - 9 pruebas del registro de modelos: rutas por clase, resolución de clips por alias, animaciones ausentes,

@@ -144,6 +144,46 @@ describe('engine3d · escena montada sin GPU', () => {
     await renderer.unmount();
   });
 
+  it('marca selección, destinos y capturas con planos sutiles', async () => {
+    useGameStore.getState().newGame({
+      fen: 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      playerColor: 'w',
+    });
+    useGameStore.getState().selectSquare('e4');
+    const renderer = await mountBoard();
+    const select = renderer.scene.find((node) => node.props.name === 'marker-select');
+    const move = renderer.scene.findAll((node) => node.props.name === 'marker-move');
+    const capture = renderer.scene.findAll((node) => node.props.name === 'marker-capture');
+    expect((select.instance as THREE.Mesh).geometry.type).toBe('PlaneGeometry');
+    expect((move[0].instance as THREE.Mesh).geometry.type).toBe('CircleGeometry');
+    expect((capture[0].instance as THREE.Mesh).geometry.type).toBe('RingGeometry');
+    const materials = [select, ...move, ...capture].map(
+      (node) => (node.instance as THREE.Mesh).material as THREE.MeshBasicMaterial,
+    );
+    for (const material of materials) {
+      expect(material.blending).toBe(THREE.NormalBlending);
+      expect(material.opacity).toBeLessThan(0.6);
+    }
+    await renderer.unmount();
+  });
+
+  it('oculta la marca de la última jugada durante la cinemática', async () => {
+    useGameStore.getState().newGame({
+      fen: 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      playerColor: 'w',
+    });
+    useGameStore.getState().attemptMove('e4', 'd5');
+    useGameStore.setState({ isResolving: false });
+    const idle = await mountBoard();
+    expect(idle.scene.findAll((node) => node.props.name === 'last-move-plate').length).toBe(2);
+    await idle.unmount();
+    useGameStore.setState({ isResolving: true });
+    const busy = await mountBoard();
+    expect(busy.scene.findAll((node) => node.props.name === 'last-move-plate')).toHaveLength(0);
+    await busy.unmount();
+    useGameStore.setState({ isResolving: false });
+  });
+
   it('dibuja anillos rúnicos para movimientos y capturas', async () => {
     useGameStore.getState().newGame({
       fen: 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',

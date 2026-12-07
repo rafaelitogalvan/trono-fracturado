@@ -14,8 +14,6 @@ import { CombatGhosts } from './CombatGhosts';
 import { BoardCoordinates } from './Coordinates';
 import { CombatStage } from './CombatStage';
 import { applyCosmeticAccent, getArenaMaterials, tileMaterialFor } from './materials';
-import { probePieceModels } from './models/modelRegistry';
-import { preloadPieceModels } from './models/useModelAvailability';
 import { Piece3D } from './PieceFactory';
 import { RunicIndicators } from './RunicIndicators';
 import { Sparks } from './Sparks';
@@ -229,14 +227,6 @@ export function Board3D(): JSX.Element {
   const ambience = getAmbience(ambienceId);
 
   useEffect(() => {
-    void probePieceModels()
-      .then(() => {
-        preloadPieceModels();
-      })
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
     const cosmetic = getCosmetic(selectedCosmetic);
     applyCosmeticAccent(playerColor === 'w' ? 'dawn' : 'ash', cosmetic ? cosmetic.rune : null);
   }, [selectedCosmetic, playerColor]);
@@ -268,7 +258,7 @@ export function Board3D(): JSX.Element {
       <BoardCoordinates />
       {board.map((piece) => (
         <Piece3D
-          key={`${piece.color}${piece.type}-${piece.square}`}
+          key={`${piece.square}-${piece.color}-${piece.type}`}
           piece={piece}
           selected={selected === piece.square}
         />

@@ -213,4 +213,48 @@ describe('buildCinematicSequence · contrato lógico → animación', () => {
     expect(choreographyFor('4k3/8/8/8/3q4/8/8/3RK3 w - - 0 1', 'd1' as never, 'd4' as never)).toBe('siegeShot');
     expect(choreographyFor('4k3/8/8/8/3q4/8/8/3QK3 w - - 0 1', 'd1' as never, 'd4' as never)).toBe('royalTeleport');
   });
+
+  it('suelta la selección cuando la cadena cinemática termina', () => {
+    useGameStore.getState().newGame({ playerColor: 'w', difficulty: 'escudero' });
+    useGameStore.getState().selectSquare('e2');
+    expect(useGameStore.getState().legalTargets.length).toBeGreaterThan(0);
+    useGameStore.setState({
+      isResolving: true,
+      activeEvent: {
+        id: 'fin',
+        kind: 'matchEnd',
+        durationMs: 400,
+        priority: 4,
+        drama: 0.2,
+        result: 'draw',
+        reason: 'stalemate',
+      },
+      eventQueue: [],
+    });
+    useGameStore.getState().completeActiveEvent();
+    expect(useGameStore.getState().selected).toBeNull();
+    expect(useGameStore.getState().legalTargets).toEqual([]);
+    expect(useGameStore.getState().isResolving).toBe(false);
+  });
+
+  it('limpia la selección al saltar la cinemática', () => {
+    useGameStore.getState().newGame({ playerColor: 'w', difficulty: 'escudero' });
+    useGameStore.getState().selectSquare('d2');
+    useGameStore.setState({
+      isResolving: true,
+      activeEvent: {
+        id: 'duelo',
+        kind: 'matchEnd',
+        durationMs: 400,
+        priority: 4,
+        drama: 0.2,
+        result: 'draw',
+        reason: 'stalemate',
+      },
+    });
+    useGameStore.getState().skipCinematics();
+    expect(useGameStore.getState().selected).toBeNull();
+    expect(useGameStore.getState().legalTargets).toEqual([]);
+    expect(useGameStore.getState().isResolving).toBe(false);
+  });
 });

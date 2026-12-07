@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import { useGLTF } from '@react-three/drei';
+
 import type { PieceType } from '../../core/types';
 import { modelAvailability } from './modelRegistry';
 import type { ModelStatus } from './modelRegistry';
-import { PIECE_TYPES, modelPath } from './pieceModels';
+import { modelPreload } from './modelPreload';
+import type { ModelPreloadState, PreloadedModel } from './modelPreload';
 
 export function useModelStatus(type: PieceType): ModelStatus {
   return useSyncExternalStore(
@@ -21,8 +22,19 @@ export function useProbeDone(): boolean {
   );
 }
 
-export function preloadPieceModels(): void {
-  for (const type of PIECE_TYPES) {
-    if (modelAvailability.isAvailable(type)) useGLTF.preload(modelPath(type));
-  }
+export function useModelPreloadState(): ModelPreloadState {
+  return useSyncExternalStore(
+    modelPreload.subscribe,
+    modelPreload.getSnapshot,
+    modelPreload.getSnapshot,
+  );
+}
+
+export function usePreloadedModel(type: PieceType): PreloadedModel | null {
+  const gltf = useSyncExternalStore(
+    modelPreload.subscribe,
+    () => modelPreload.model(type),
+    () => null,
+  );
+  return gltf;
 }

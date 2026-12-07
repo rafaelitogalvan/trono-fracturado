@@ -14,12 +14,16 @@ export function useSoundBridge(): void {
   useEffect(() => {
     const unlock = (): void => {
       soundEngine.arm();
-      soundEngine.startMusic();
     };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
 
     const unsubscribe = useGameStore.subscribe((state, previous) => {
+      if (state.isResolving && !previous.isResolving) soundEngine.play('clash', 1.1);
+      if (state.selected !== previous.selected) {
+        if (state.selected) soundEngine.play('tap', 0.75);
+        return;
+      }
       if (state.lastMove !== previous.lastMove && state.lastMove) {
         for (const cue of cuesForMove(state.lastMove, state.playerColor)) {
           soundEngine.play(cue.id, cue.intensity);

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { JSX } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
@@ -7,11 +8,14 @@ import { getAmbience } from '../campaign/ambience';
 import { qualityFor } from '../settings/preferences';
 import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { BattleLoadingOverlay } from '../ui/BattleLoadingOverlay';
 import { Atmosphere } from './Atmosphere';
 import { Board3D } from './Board3D';
 import { CameraRig } from './CameraRig';
 import { CAMERA_PRESETS } from './cameraPresets';
 import { AmbienceWeather } from './Weather';
+import { preloadBattleModels } from './models/modelPreload';
+import { useModelPreloadState } from './models/useModelAvailability';
 
 const INITIAL_BACKGROUND = '#150f14';
 const INITIAL_FOG = '#241a1c';
@@ -22,6 +26,11 @@ export function ArenaScene(): JSX.Element {
   const ambience = getAmbience(useGameStore((state) => state.ambience));
   const preset = CAMERA_PRESETS[cameraMode];
   const quality = qualityFor(useSettingsStore((state) => state.graphics));
+  const preload = useModelPreloadState();
+
+  useEffect(() => {
+    void preloadBattleModels();
+  }, []);
 
   return (
     <div className="arena-canvas">
@@ -40,7 +49,7 @@ export function ArenaScene(): JSX.Element {
         <color attach="background" args={[INITIAL_BACKGROUND]} />
         <fogExp2 attach="fog" args={[INITIAL_FOG, INITIAL_FOG_DENSITY]} />
         <Atmosphere />
-        <Board3D />
+        {preload.ready ? <Board3D /> : null}
         <AmbienceWeather quality={quality.particles} />
         <CameraRig />
         {quality.bloom || quality.vignette ? (
@@ -59,6 +68,12 @@ export function ArenaScene(): JSX.Element {
           </EffectComposer>
         ) : null}
       </Canvas>
+      <BattleLoadingOverlay
+        progress={preload.progress}
+        ready={preload.ready}
+        loaded={preload.loaded}
+        total={preload.total}
+      />
     </div>
   );
 }

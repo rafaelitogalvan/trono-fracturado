@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { useAnimations, useGLTF } from '@react-three/drei';
+import type { PreloadedModel } from './models/modelPreload';
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { PieceColor, PieceType } from '../core/types';
@@ -16,7 +17,7 @@ import {
   normalizeModelHeight,
 } from './models/modelTint';
 import { fadeOutAction, startAction, startIdle, stopMixer } from './models/modelActions';
-import { useModelStatus } from './models/useModelAvailability';
+import { useModelStatus, usePreloadedModel } from './models/useModelAvailability';
 
 export type ClipPlayback = (name: PieceAnimation) => void;
 
@@ -54,8 +55,7 @@ interface LoadedModelProps {
   onReady?: (play: ClipPlayback) => void;
 }
 
-function LoadedModel({ type, color, onReady }: LoadedModelProps): JSX.Element {
-  const gltf = useGLTF(modelPath(type));
+function ModelInstance({ gltf, type, color, onReady }: LoadedModelProps & { gltf: PreloadedModel }): JSX.Element {
   const current = useRef<THREE.AnimationAction | null>(null);
 
   const instance = useMemo(() => {
@@ -109,6 +109,16 @@ function LoadedModel({ type, color, onReady }: LoadedModelProps): JSX.Element {
   return <primitive object={instance} rotation={[0, MODEL_FORWARD_YAW, 0]} />;
 }
 
+function GLTFModel(props: LoadedModelProps): JSX.Element {
+  const gltf = useGLTF(modelPath(props.type));
+  return <ModelInstance gltf={gltf} {...props} />;
+}
+
+function LoadedModel({ type, color, onReady, cached }: LoadedModelProps & { cached: PreloadedModel | null }): JSX.Element {
+  if (cached) return <ModelInstance gltf={cached} type={type} color={color} onReady={onReady} />;
+  return <GLTFModel type={type} color={color} onReady={onReady} />;
+}
+
 export function ModelPiece({
   type,
   color,
@@ -121,6 +131,7 @@ export function ModelPiece({
   fallback?: ReactNode;
 }): JSX.Element | null {
   const status = useModelStatus(type);
+  const cached = usePreloadedModel(type);
   const handleReady = useCallback(
     (play: ClipPlayback) => {
       modelAvailability.markPresent(type);
@@ -132,7 +143,7 @@ export function ModelPiece({
   if (status === 'absent') return null;
   return (
     <Suspense fallback={fallback}>
-      <LoadedModel type={type} color={color} onReady={handleReady} />
+      <LoadedModel type={type} color={color} onReady={handleReady} cached={cached} />
     </Suspense>
   );
 }

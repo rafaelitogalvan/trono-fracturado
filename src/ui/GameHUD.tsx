@@ -6,7 +6,8 @@ import { huntTargetLabel } from '../campaign/objectives';
 import { formatClock } from '../campaign/tempo';
 import { BOT_PROFILES } from '../core/BotAI';
 import { useGameStore } from '../store/useGameStore';
-import { Crest } from './Crest';
+import { CHARACTERS } from '../campaign/characters';
+import { PortraitAvatar } from './PortraitAvatar';
 import { lastMoveLabel, resolveTurnIndicator } from './hudStatus';
 import { VolumeControl } from './VolumeControl';
 
@@ -33,9 +34,12 @@ export function GameHUD({ onPause, onTogglePanel, panelOpen }: GameHUDProps): JS
 
   const playerFaction = FACTIONS[playerColor === 'w' ? 'dawn' : 'ash'];
   const rivalFaction = FACTIONS[playerColor === 'w' ? 'ash' : 'dawn'];
+  const playerCommander = CHARACTERS[playerColor === 'w' ? 'alistair' : 'malakor'];
+  const rivalCommander = CHARACTERS[playerColor === 'w' ? 'vespera' : 'alistair'];
   const indicator = resolveTurnIndicator({ turn, status, isResolving, activeEvent, isThinking });
   const profile = BOT_PROFILES[difficulty];
   const chapter = mode === 'campaign' ? getChapter(mission?.chapterId ?? null) : null;
+  const campaignRival = chapter ? CHARACTERS[chapter.rival] : null;
   const playerMs = playerColor === 'w' ? clock.whiteMs : clock.blackMs;
   const rivalMs = playerColor === 'w' ? clock.blackMs : clock.whiteMs;
   const showClock = clock.control !== 'unlimited';
@@ -44,7 +48,7 @@ export function GameHUD({ onPause, onTogglePanel, panelOpen }: GameHUDProps): JS
   return (
     <header className="hud">
       <div className={`hud-side ${actorIsPlayer ? 'is-active' : ''}`}>
-        <Crest faction={playerFaction.id} size={38} />
+        <PortraitAvatar character={playerCommander} size={40} speaking={actorIsPlayer} />
         <div className="hud-side-text">
           <p className="hud-name">{playerFaction.name}</p>
           <p className="hud-role">
@@ -88,7 +92,7 @@ export function GameHUD({ onPause, onTogglePanel, panelOpen }: GameHUDProps): JS
             {showClock ? ` · ${formatClock(rivalMs)}` : ` · ELO ${profile.rating}`}
           </p>
         </div>
-        <Crest faction={rivalFaction.id} size={38} />
+        <PortraitAvatar character={campaignRival ?? rivalCommander} size={40} speaking={!actorIsPlayer} />
         <div className="hud-actions">
           <VolumeControl />
           <button

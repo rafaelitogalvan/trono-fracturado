@@ -7,8 +7,8 @@ import { useCampaignStore } from '../../store/useCampaignStore';
 import { useGameStore } from '../../store/useGameStore';
 import { BattlePanel } from '../BattlePanel';
 import { Board2D } from '../Board2D';
-import { ChapterSelect } from '../ChapterSelect';
-import { CinematicScreen } from '../CinematicScreen';
+import { CampaignMap } from '../CampaignMap';
+import { StoryCutscene } from '../StoryCutscene';
 import { ClassicSetup } from '../ClassicSetup';
 import { GameHUD } from '../GameHUD';
 import { MainMenu } from '../MainMenu';
@@ -47,7 +47,7 @@ describe('interfaz · render sin errores', () => {
 
   it('monta el selector de capítulos con los cinco sellos', () => {
     const html = renderToString(
-      createElement(ChapterSelect, { onOpen: () => undefined, onBack: () => undefined }),
+      createElement(CampaignMap, { onOpen: () => undefined, onBack: () => undefined }),
     );
     for (const chapter of CHAPTERS) {
       expect(html).toContain(chapter.title);
@@ -70,7 +70,7 @@ describe('interfaz · render sin errores', () => {
     expect(chapter).not.toBeNull();
     if (!chapter) return;
     const html = renderToString(
-      createElement(CinematicScreen, {
+      createElement(StoryCutscene, {
         chapter,
         mode: 'prologue',
         report: null,
@@ -100,7 +100,7 @@ describe('interfaz · render sin errores', () => {
       selectedCosmetic: null,
     });
     const html = renderToString(
-      createElement(ChapterSelect, { onOpen: () => undefined, onBack: () => undefined }),
+      createElement(CampaignMap, { onOpen: () => undefined, onBack: () => undefined }),
     );
     const subtitle = html.match(/<p class="chapters-subtitle">(.*?)<\/p>/)?.[1] ?? '';
     expect(subtitle.replace(/<!-- -->/g, '')).toContain('0 de 5 capítulos escritos');

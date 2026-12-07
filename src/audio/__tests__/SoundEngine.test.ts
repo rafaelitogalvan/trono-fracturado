@@ -47,11 +47,18 @@ function createMockAudio(counters: Counters) {
       return { gain: createParam(), connect: () => undefined, disconnect: () => undefined };
     }
 
-    createOscillator(): NodeLike & { type: string; frequency: ParamLike; start: () => void; stop: () => void } {
+    createOscillator(): NodeLike & {
+      type: string;
+      frequency: ParamLike;
+      detune: ParamLike;
+      start: () => void;
+      stop: () => void;
+    } {
       counters.oscillators += 1;
       return {
         type: 'sine',
         frequency: createParam(),
+        detune: createParam(),
         connect: () => undefined,
         disconnect: () => undefined,
         start: () => {
@@ -195,6 +202,34 @@ describe('audio · motor sintetizado', () => {
     expect(engine.state.volume).toBeCloseTo(0.55, 5);
     expect(engine.toggleMute()).toBe(false);
     expect(engine.state.muted).toBe(false);
+  });
+
+  it('mantiene el canal de música en silencio hasta un evento épico', () => {
+    const local = freshCounters();
+    installAudio(local);
+    const engine = new SoundEngine();
+    engine.arm();
+    expect(engine.musicActive).toBe(false);
+    engine.play('stone');
+    engine.play('tap');
+    engine.play('page');
+    expect(engine.musicActive).toBe(false);
+    engine.play('horn', 1);
+    expect(engine.musicActive).toBe(true);
+    engine.dispose();
+  });
+
+  it('sintetiza la selección y el pergamino con capas cortas', () => {
+    for (const id of ['tap', 'page'] as const) {
+      const local = freshCounters();
+      installAudio(local);
+      const engine = new SoundEngine();
+      engine.play(id, 1);
+      expect(local.oscillators, `${id} sin osciladores`).toBeGreaterThan(0);
+      expect(local.filters, `${id} sin filtros`).toBeGreaterThan(0);
+      expect(local.stopped, `${id} sin parada`).toBeGreaterThan(0);
+      engine.dispose();
+    }
   });
 
   it('libera el contexto al destruirse', () => {
