@@ -6,6 +6,7 @@ export interface Preferences {
   version: number;
   musicVolume: number;
   sfxVolume: number;
+  narrationVolume: number;
   muted: boolean;
   uiScale: number;
   graphics: GraphicsPreset;
@@ -76,6 +77,7 @@ export function defaultPreferences(mobile = false): Preferences {
     version: PREFERENCES_VERSION,
     musicVolume: 0.4,
     sfxVolume: 0.7,
+    narrationVolume: 0.8,
     muted: false,
     uiScale: 1,
     graphics: mobile ? 'low' : 'high',
@@ -118,6 +120,7 @@ export function sanitizePreferences(raw: unknown, mobile = false): Preferences {
     version: PREFERENCES_VERSION,
     musicVolume: clampVolume(candidate.musicVolume, base.musicVolume),
     sfxVolume: clampVolume(candidate.sfxVolume, base.sfxVolume),
+    narrationVolume: clampVolume(candidate.narrationVolume, base.narrationVolume),
     muted: candidate.muted === true,
     uiScale: clampScale(candidate.uiScale, base.uiScale),
     graphics,

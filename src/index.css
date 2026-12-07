@@ -3172,3 +3172,199 @@ button:disabled {
     height: 30px;
   }
 }
+
+.atlas-commander {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -118%);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px #000);
+}
+
+.avatar-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: .65rem;
+  margin: 1rem 0;
+}
+
+.avatar-selector {
+  width: min(46rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.avatar-option {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: .35rem;
+  text-align: center;
+}
+
+.avatar-option small {
+  font-size: .75rem;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.review-panel .modal-title {
+  font-family: ui-monospace, monospace;
+  font-variant: normal;
+  text-transform: none;
+}
+
+.review-board {
+  flex: 0 0 auto;
+  width: min(420px, 82vw, max(128px, calc(88dvh - 185px)));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+}
+
+.review-square {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  font-size: clamp(1rem, min(5vw, 6dvh), 2.5rem);
+}
+
+.review-square.is-dark {
+  background: #524557;
+}
+
+.review-glyph.is-w {
+  color: #fff8e8;
+  filter: drop-shadow(0 1px 1px #201721);
+  -webkit-text-stroke: .55px #3a2d31;
+}
+
+.review-glyph.is-b {
+  color: #140f18;
+  -webkit-text-stroke: .65px #d9bbc8;
+  filter: drop-shadow(0 1px 1px #c0a6b4);
+}
+
+.review-square.is-from {
+  box-shadow: inset 0 0 0 2px #e1bc70;
+}
+
+.review-square.is-to {
+  box-shadow: inset 0 0 0 3px #f4d38c, inset 0 0 0 100px #e4ac3a33;
+}
+
+.review-rank, .review-file {
+  position: absolute;
+  font: 600 clamp(.55rem, 1.35vw, .76rem) var(--font-body, sans-serif);
+  color: #39233a;
+}
+
+.review-square.is-dark :is(.review-rank, .review-file) {
+  color: #f4e1c4;
+}
+
+.review-rank { top: .15rem; left: .2rem; }
+.review-file { bottom: .15rem; right: .2rem; }
+
+.title-screen {
+  display: grid;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  padding: clamp(1.4rem, 7vw, 7rem);
+  background: #101314;
+  overflow: hidden;
+}
+
+.title-screen-art {
+  position: absolute;
+  inset: 0 0 0 28%;
+  z-index: -1;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  background: radial-gradient(ellipse at 70% 45%, #52605e 0%, #1d2424 48%, #101314 75%);
+}
+
+.title-screen-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #101314 0%, #10131422 45%, transparent 66%),
+    linear-gradient(0deg, #101314 0%, transparent 35%);
+}
+
+.title-screen-art .portrait-avatar {
+  width: min(68vw, 850px) !important;
+  height: min(90dvh, 950px) !important;
+  border-radius: 0;
+  clip-path: none;
+}
+
+.title-screen-art :is(.portrait-avatar-frame, .portrait-avatar-vignette) {
+  display: none;
+}
+
+.title-screen-art .portrait-avatar-image {
+  object-fit: cover;
+  object-position: 50% 28%;
+  border-radius: 0;
+}
+
+.title-screen h1 {
+  color: #ead5ac;
+  font-family: var(--font-display);
+  font-size: clamp(3.1rem, 9vw, 8.2rem);
+  font-weight: 600;
+  letter-spacing: -.055em;
+  line-height: .86;
+  margin: 0 0 clamp(1.5rem, 5vh, 3rem);
+  text-shadow: 0 3px 24px #101314;
+}
+
+.title-screen-actions {
+  display: grid;
+  width: min(21rem, 100%);
+  gap: .15rem;
+}
+
+.title-screen-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 2.9rem;
+  color: #f4e5cb;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: .55rem .95rem;
+  font: 600 1rem var(--font-display);
+  text-align: left;
+}
+
+.title-screen-actions button:is(:hover, :focus-visible) {
+  background: #c5a16b25;
+  border-color: #d1aa7588;
+}
+
+.title-screen-actions .title-screen-primary {
+  background: #d0ad76;
+  color: #181311;
+}
+
+.title-screen-actions .title-screen-primary:is(:hover, :focus-visible) {
+  background: #e6c792;
+  color: #181311;
+}
+
+.title-screen-actions small {
+  font-size: .8em;
+  opacity: .85;
+}
+
+@media (max-width: 575px) {
+  .title-screen { align-items: end; }
+  .title-screen-art { inset: 0; align-items: start; }
+  .title-screen-art .portrait-avatar { width: 100vw !important; height: 70dvh !important; }
+  .title-screen-art::after { background: linear-gradient(0deg, #101314 30%, transparent 85%); }
+}

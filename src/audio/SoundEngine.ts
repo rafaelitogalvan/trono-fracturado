@@ -2,6 +2,7 @@ export type SoundId =
   | 'stone'
   | 'tap'
   | 'clash'
+  | 'fall'
   | 'arcane'
   | 'siege'
   | 'horn'
@@ -79,6 +80,9 @@ export class SoundEngine {
   private muted = this.stored.muted;
   private musicLevel = 0.4;
   private musicBus: GainNode | null = null;
+  private scoreBus: GainNode | null = null;
+  private scoreTimer: ReturnType<typeof setInterval> | null = null;
+  private scoreIndex = 0;
   private listeners = new Set<(state: AudioState) => void>();
 
   get musicVolume(): number {
@@ -314,6 +318,12 @@ export class SoundEngine {
         this.tone(ctx, master, { type: 'sine', from: 144, to: 46, peak: 0.42 * level, attack: 0.004, decay: 0.26 });
         break;
       }
+      case 'fall': {
+        this.shapedBurst(ctx, master, { filter: 'lowpass', frequency: 560, peak: 0.25 * level, attack: 0.003, decay: 0.24, sweepTo: 165 });
+        this.shapedBurst(ctx, master, { filter: 'bandpass', frequency: 1440, q: 3.2, peak: 0.13 * level, attack: 0.003, decay: 0.14 });
+        this.tone(ctx, master, { type: 'sine', from: 112, to: 49, peak: 0.25 * level, attack: 0.006, decay: 0.23 });
+        break;
+      }
       case 'arcane': {
         this.tone(ctx, master, { type: 'sawtooth', from: 210, to: 1520, peak: 0.12 * level, attack: 0.05, decay: 0.34 });
         this.tone(ctx, master, { type: 'sine', from: 660, to: 2260, peak: 0.09 * level, attack: 0.07, decay: 0.3 });
@@ -396,6 +406,46 @@ export class SoundEngine {
     this.notify();
   }
 
+  startScore(mode: 'menu' | 'battle'): void {
+    this.stopScore();
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const output = this.musicOut();
+    if (!output) return;
+    const bus = ctx.createGain();
+    bus.gain.value = mode === 'battle' ? 0.38 : 0.55;
+    bus.connect(output);
+    this.scoreBus = bus;
+    this.scoreIndex = 0;
+    const beat = mode === 'battle' ? 0.66 : 0.82;
+    const chords = [
+      [50, 57, 62, 65, 69, 65, 62, 57],
+      [46, 53, 58, 62, 65, 62, 58, 53],
+      [48, 55, 60, 64, 67, 64, 60, 55],
+      [45, 52, 57, 61, 64, 61, 57, 52],
+    ];
+    const phrase = (): void => {
+      if (ctx.state !== 'running' || this.muted || this.musicLevel === 0) return;
+      const notes = chords[this.scoreIndex % chords.length];
+      this.scoreIndex += 1;
+      notes.forEach((note, index) => {
+        const frequency = 440 * Math.pow(2, (note - 69) / 12);
+        const delay = index * beat / 2;
+        this.partial(ctx, bus, { type: 'triangle', frequency, peak: 0.074, attack: 0.009, decay: beat * 0.95, delay });
+        this.partial(ctx, bus, { type: 'sine', frequency: frequency * 2, peak: 0.022, attack: 0.005, decay: beat * 0.43, delay });
+      });
+    };
+    phrase();
+    this.scoreTimer = setInterval(phrase, beat * 4000);
+  }
+
+  stopScore(): void {
+    if (this.scoreTimer !== null) clearInterval(this.scoreTimer);
+    this.scoreTimer = null;
+    this.scoreBus?.disconnect();
+    this.scoreBus = null;
+  }
+
   setMusicVolume(volume: number): void {
     this.musicLevel = Math.min(1, Math.max(0, volume));
     this.applyMusicGain();
@@ -423,6 +473,7 @@ export class SoundEngine {
   toggleMute(): boolean {
     this.muted = !this.muted;
     this.applyGain();
+    this.applyMusicGain();
     this.persist();
     this.notify();
     return this.muted;
@@ -440,6 +491,7 @@ export class SoundEngine {
   }
 
   dispose(): void {
+    this.stopScore();
     this.listeners.clear();
     this.musicBus = null;
     if (this.ctx) {

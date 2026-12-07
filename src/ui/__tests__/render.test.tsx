@@ -19,8 +19,8 @@ import { CHARACTER_LIST } from '../../campaign/characters';
 describe('interfaz · render sin errores', () => {
   it('monta el menú principal', () => {
     const html = renderToString(createElement(App));
-    expect(html).toContain('Crónicas del Trono Fracturado');
-    expect(html).toContain('Desenvainar');
+    expect(html).toContain('Fracturado');
+    expect(html).toContain('Batalla campal');
     expect(html).toContain('Modo historia');
   });
 

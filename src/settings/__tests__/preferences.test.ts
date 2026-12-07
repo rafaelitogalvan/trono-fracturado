@@ -117,3 +117,9 @@ describe('ajustes · preferencias persistentes', () => {
     expect(cinematicScale('off')).toBeGreaterThan(0);
   });
 });
+
+it('conserva los ajustes antiguos y valida el volumen de narración', () => {
+  expect(sanitizePreferences({ sfxVolume: 0.2 }).narrationVolume).toBe(defaultPreferences().narrationVolume);
+  expect(sanitizePreferences({ narrationVolume: -1 }).narrationVolume).toBe(0);
+  expect(sanitizePreferences({ narrationVolume: 2 }).narrationVolume).toBe(1);
+});

@@ -8,6 +8,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 
 const DAMPING = 2.6;
+const ARMOR_FILL = 0.78;
 
 export function Atmosphere(): JSX.Element {
   const ambienceId = useGameStore((state) => state.ambience);
@@ -22,9 +23,9 @@ export function Atmosphere(): JSX.Element {
     () => ({
       background: new THREE.Color(ambience.background),
       fog: new THREE.Color(ambience.fog.color),
-      fogDensity: ambience.fog.density,
+      fogDensity: ambience.fog.density * 0.8,
       key: new THREE.Color(ambience.key.color),
-      keyIntensity: ambience.key.intensity,
+      keyIntensity: ambience.key.intensity * 1.18,
       keyPosition: new THREE.Vector3(
         ambience.key.position[0],
         ambience.key.position[1],
@@ -32,12 +33,12 @@ export function Atmosphere(): JSX.Element {
       ),
       fillSky: new THREE.Color(ambience.fill.sky),
       fillGround: new THREE.Color(ambience.fill.ground),
-      fillIntensity: ambience.fill.intensity,
+      fillIntensity: ambience.fill.intensity + 0.42,
       rim: new THREE.Color(ambience.rim.color),
-      rimIntensity: ambience.rim.intensity,
+      rimIntensity: ambience.rim.intensity * 1.2,
       glow: new THREE.Color(ambience.torch.color),
       glowIntensity: 0.3 + ambience.torch.intensity * 0.014,
-      exposure: ambience.exposure,
+      exposure: ambience.exposure * 1.06,
     }),
     [ambience],
   );
@@ -81,13 +82,13 @@ export function Atmosphere(): JSX.Element {
     <group name="lighting">
       <hemisphereLight
         ref={fillRef}
-        args={[ambience.fill.sky, ambience.fill.ground, ambience.fill.intensity]}
+        args={[ambience.fill.sky, ambience.fill.ground, target.fillIntensity]}
       />
       <directionalLight
         ref={keyRef}
         castShadow
         position={ambience.key.position}
-        intensity={ambience.key.intensity}
+        intensity={target.keyIntensity}
         color={ambience.key.color}
         shadow-mapSize={[quality.shadowMapSize, quality.shadowMapSize]}
         shadow-bias={-0.0006}
@@ -102,8 +103,14 @@ export function Atmosphere(): JSX.Element {
       <directionalLight
         ref={rimRef}
         position={[-6.4, 4.6, -7.2]}
-        intensity={ambience.rim.intensity}
+        intensity={target.rimIntensity}
         color={ambience.rim.color}
+      />
+      <directionalLight
+        name="armor-fill"
+        color="#dce8ff"
+        position={[4.6, 5.4, 6.5]}
+        intensity={ARMOR_FILL}
       />
       <directionalLight
         ref={glowRef}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { getAmbience } from '../campaign/ambience';
@@ -12,6 +12,8 @@ import { soundEngine } from '../audio/SoundEngine';
 import { playInterfaceSound } from '../audio/useSoundBridge';
 import type { BattleReport } from '../store/useCampaignStore';
 import { useTypewriter } from './hooks';
+import { useCommander } from '../store/useAvatarStore';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { PortraitAvatar } from './PortraitAvatar';
 
 interface StoryCutsceneProps {
@@ -20,21 +22,6 @@ interface StoryCutsceneProps {
   report?: BattleReport | null;
   onComplete: () => void;
   onAbort: () => void;
-}
-
-function participantsOf(chapter: Chapter, mode: 'prologue' | 'epilogue'): Character[] {
-  const lines = mode === 'prologue' ? chapter.prologue : chapter.epilogue;
-  const seen = new Set<string>();
-  const list: Character[] = [];
-  const rival = CHARACTERS[chapter.rival];
-  list.push(rival);
-  seen.add(rival.id);
-  for (const line of lines) {
-    if (seen.has(line.speaker)) continue;
-    seen.add(line.speaker);
-    list.push(CHARACTERS[line.speaker]);
-  }
-  return list;
 }
 
 function Backdrop({ terrain }: { terrain: TerrainKind }): JSX.Element {
@@ -97,11 +84,13 @@ export function StoryCutscene({
   const lines = mode === 'prologue' ? chapter.prologue : chapter.epilogue;
   const [index, setIndex] = useState(0);
   const current = lines[Math.min(index, lines.length - 1)];
-  const speaker = CHARACTERS[current.speaker];
-  const typed = useTypewriter(current.text, 18);
-  const participants = useMemo(() => participantsOf(chapter, mode), [chapter, mode]);
-  const left = participants[0] ?? speaker;
-  const right = participants[1] ?? speaker;
+  const commander: Character = useCommander();
+  const speaker = current.speaker === 'alistair' ? commander : CHARACTERS[current.speaker];
+  const narrationVolume = useSettingsStore((state) => state.narrationVolume);
+  const muted = useSettingsStore((state) => state.muted);
+  const typed = useTypewriter(current.text, 29);
+  const left = CHARACTERS[chapter.rival];
+  const right = speaker.id !== left.id ? speaker : commander;
   const ambience = getAmbience(chapter.ambience);
   const node = atlasNode(chapter.id);
   const isLast = index >= lines.length - 1;
@@ -112,10 +101,21 @@ export function StoryCutscene({
   }, [index, mode]);
 
   useEffect(() => {
-    if (typed.done) return;
-    if (typed.shown.length % 6 !== 0 || typed.shown.length === 0) return;
-    soundEngine.play('tap', 0.22);
-  }, [typed.done, typed.shown.length]);
+    if (muted || narrationVolume === 0 || typeof window === 'undefined') return;
+    const synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
+    const utterance = new SpeechSynthesisUtterance(current.text);
+    utterance.lang = 'es-ES';
+    utterance.rate = 0.88;
+    utterance.pitch = 0.86;
+    utterance.volume = narrationVolume;
+    const voices = synth.getVoices();
+    utterance.voice = voices.find((voice) => voice.lang.toLowerCase() === 'es-es')
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith('es'))
+      ?? null;
+    synth.speak(utterance);
+    return () => synth.cancel();
+  }, [current.text, muted, narrationVolume]);
 
   const advance = (): void => {
     if (!typed.done) {
@@ -155,10 +155,10 @@ export function StoryCutscene({
           onClick={(event) => {
             event.stopPropagation();
             playInterfaceSound();
-            onAbort();
+            onComplete();
           }}
         >
-          Saltar escena
+          Saltar cinemática
         </button>
       </header>
 
@@ -225,6 +225,7 @@ export function StoryCutscene({
         ) : null}
 
         <div className="cutscene-actions">
+          <button type="button" className="ghost-button" onClick={onAbort}>Volver al mapa</button>
           <span className="cutscene-progress">
             {Math.min(index + 1, lines.length)} / {lines.length}
           </span>
@@ -236,7 +237,7 @@ export function StoryCutscene({
               advance();
             }}
           >
-            {isLast && typed.done ? 'A la batalla' : 'Continuar'}
+            {isLast && typed.done ? (mode === 'prologue' ? 'A la batalla' : 'Cerrar crónica') : 'Continuar'}
           </button>
         </div>
       </section>

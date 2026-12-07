@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { BoardSquare, PieceColor, PieceType } from '../../core/types';
 import { useGameStore } from '../../store/useGameStore';
 import { cameraDirective } from '../cameraDirective';
+import { DUEL_FOV } from '../duelCamera';
 import { combatDirector, createPieceHandle, ghostRegistry, worldOf } from '../CombatDirector';
 import { EffectsPool } from '../effects/EffectsPool';
 
@@ -107,7 +108,7 @@ describe('CombatDirector · coreografía de captura', () => {
     step(40);
     expect(ghostRegistry.getSnapshot()).toHaveLength(1);
     expect(cameraDirective.active).toBe(true);
-    expect(cameraDirective.shot?.fov).toBeLessThanOrEqual(42);
+    expect(cameraDirective.shot?.fov).toBe(DUEL_FOV);
     expect(cameraDirective.shot?.target.y ?? 0).toBeLessThan(2);
 
     const ghostSpec = ghostRegistry.getSnapshot()[0];

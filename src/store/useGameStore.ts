@@ -39,6 +39,7 @@ export type MoveOutcome =
   | { status: 'locked' };
 
 interface EngineSnapshot {
+  battleLog: MoveRecord[];
   fen: string;
   board: BoardPiece[];
   turn: PieceColor;
@@ -157,6 +158,7 @@ function snapshotOf(engine: ChessEngine): EngineSnapshot {
     turn: engine.turn,
     status: engine.status(),
     history: [...engine.history],
+    battleLog: engine.history.filter((record) => record.isCapture),
     lastMove: engine.lastMove,
     tension: engine.turnTension(),
   };
@@ -177,7 +179,6 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   activeEvent: null,
   isResolving: false,
   banner: null,
-  battleLog: [],
   ambience: 'dawn',
   showEmblems: true,
   mission: null,
@@ -239,7 +240,6 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         activeEvent: first ?? null,
         isResolving: Boolean(first),
         banner: describeBanner(record),
-        battleLog: record.isCapture ? [...get().battleLog, record] : get().battleLog,
       });
       return { status: 'applied', record };
     } catch (error) {
@@ -260,7 +260,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   undoMove: () => {
     const state = get();
-    if (state.isResolving || session.engine.plyCount === 0) return;
+    if (session.engine.plyCount === 0) return;
     session.engine.undo();
     if (session.engine.plyCount > 0 && session.engine.turn !== state.playerColor) {
       session.engine.undo();
@@ -320,7 +320,6 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       isResolving: false,
       isThinking: false,
       banner: 'La batalla comienza',
-      battleLog: [],
     });
     if (session.engine.turn !== playerColor) {
       void get().requestBotMove();
@@ -394,7 +393,6 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       isResolving: false,
       isThinking: false,
       banner: 'La crónica continúa donde la dejaste',
-      battleLog: session.engine.history.filter((record) => record.isCapture),
     });
     if (session.engine.turn !== state.playerColor && session.engine.turn !== save.playerColor) {
       void get().requestBotMove();
@@ -490,7 +488,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       activeEvent: next ?? null,
       eventQueue: rest,
       isResolving: Boolean(next),
-      ...(next ? {} : { selected: null, legalTargets: [] }),
+      selected: null,
+      legalTargets: [],
     });
     if (!next) {
       void get().requestBotMove();

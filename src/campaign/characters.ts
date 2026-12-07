@@ -1,6 +1,6 @@
 import type { FactionId } from '../core/types';
 
-export type CharacterId = 'alistair' | 'vespera' | 'malakor' | 'seraphine' | 'orrin';
+export type CharacterId = 'alistair' | 'vespera' | 'malakor' | 'seraphine' | 'orrin' | 'lyra' | 'aldric' | 'valeria';
 
 export interface PortraitStyle {
   skin: string;
@@ -105,6 +105,21 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       eye: '#6b8f5b',
       hood: true,
     },
+  },
+  lyra: {
+    id: 'lyra', name: 'Dama Lyra de Valen', title: 'La Estratega del Alba',
+    faction: 'dawn', blurb: 'Aprendió a defender las plazas fuertes entre cartas de navegación y tratados de asedio.',
+    portrait: { skin: '#d9ae89', hair: '#422c28', armor: '#a1a9ac', accent: '#b37c4d', eye: '#597653', crown: true },
+  },
+  aldric: {
+    id: 'aldric', name: 'Maestre Aldric', title: 'El Cronista de Hierro',
+    faction: 'dawn', blurb: 'Custodia las crónicas del reino y conoce los caminos olvidados de la frontera.',
+    portrait: { skin: '#be9b87', hair: '#c9c0b2', armor: '#555f72', accent: '#c4ab70', eye: '#687c99', hood: true },
+  },
+  valeria: {
+    id: 'valeria', name: 'Capitana Valeria', title: 'La Hoja de la Vanguardia',
+    faction: 'dawn', blurb: 'Juró defender a quienes cruzan el Paso de Hierro y lidera sus propias partidas de exploración.',
+    portrait: { skin: '#aa7459', hair: '#282229', armor: '#879092', accent: '#a14b38', eye: '#795957', helm: true, scar: true },
   },
 };
 

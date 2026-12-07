@@ -9,6 +9,8 @@ export interface ReviewFrame {
   fullmove: number;
   color: PieceColor | null;
   isCapture: boolean;
+  from?: string;
+  to?: string;
 }
 
 export interface ReviewCell {
@@ -81,6 +83,8 @@ export function reviewFrames(initialFen: string, sans: string[]): ReviewFrame[] 
       fullmove: fullmoveFromFen(before),
       color: move.color,
       isCapture: Boolean(move.captured),
+      from: move.from,
+      to: move.to,
     });
   }
 

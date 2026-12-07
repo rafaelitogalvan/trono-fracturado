@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-export const DUEL_MIN_DISTANCE = 3.6;
+export const DUEL_MIN_DISTANCE = 4.3;
 export const DUEL_DISTANCE_FACTOR = 1.45;
-export const DUEL_FOV = 40;
-export const DUEL_CAMERA_HEIGHT = 0.98;
-export const DUEL_TARGET_HEIGHT = 0.68;
+export const DUEL_FOV = 43;
+export const DUEL_CAMERA_HEIGHT = 1.75;
+export const DUEL_TARGET_HEIGHT = 0.85;
 
 export interface DuelFraming {
   position: THREE.Vector3;

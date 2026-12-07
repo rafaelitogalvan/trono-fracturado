@@ -18,6 +18,8 @@ const CINEMATIC_ORDER: CinematicIntensity[] = ['full', 'brief', 'off'];
 export function SettingsPanel({ onClose }: SettingsPanelProps): JSX.Element {
   const musicVolume = useSettingsStore((state) => state.musicVolume);
   const sfxVolume = useSettingsStore((state) => state.sfxVolume);
+  const narrationVolume = useSettingsStore((state) => state.narrationVolume);
+  const setNarrationVolume = useSettingsStore((state) => state.setNarrationVolume);
   const uiScale = useSettingsStore((state) => state.uiScale);
   const graphics = useSettingsStore((state) => state.graphics);
   const cinematic = useSettingsStore((state) => state.cinematic);
@@ -62,6 +64,13 @@ export function SettingsPanel({ onClose }: SettingsPanelProps): JSX.Element {
               }}
             />
             <span className="settings-value">{Math.round(sfxVolume * 100)}%</span>
+          </label>
+          <label className="settings-field" htmlFor="narration-volume">
+            <span>Narración</span>
+            <input id="narration-volume" type="range" min={0} max={100}
+              value={Math.round(narrationVolume * 100)}
+              onChange={(event) => setNarrationVolume(Number(event.target.value) / 100)} />
+            <span className="settings-value">{Math.round(narrationVolume * 100)}%</span>
           </label>
         </section>
 
