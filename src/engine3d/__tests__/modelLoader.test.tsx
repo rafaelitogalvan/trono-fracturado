@@ -8,10 +8,13 @@ import { fadeOutAction, startAction, startIdle, stopMixer } from '../models/mode
 import { modelAvailability } from '../models/modelRegistry';
 import {
   FACTION_TINT,
+  MIXAMO_FALLBACK_SCALE,
   MODEL_FORWARD_YAW,
   MODEL_TARGET_HEIGHT,
   applyFactionTint,
+  hardenMeshes,
   idlePhase,
+  measureModelBounds,
   normalizeModelHeight,
   pieceYaw,
   tintMaterial,
@@ -83,7 +86,7 @@ describe('engine3d · cargador de modelos .glb', () => {
     expect(box.min.y).toBeCloseTo(0, 4);
   });
 
-  it('respeta una altura objetivo explícita y no divide entre cero', () => {
+  it('respeta una altura objetivo explícita y nunca devuelve una escala nula', () => {
     const root = new THREE.Group();
     root.add(meshAt(2));
     normalizeModelHeight(root, 1);
@@ -91,7 +94,62 @@ describe('engine3d · cargador de modelos .glb', () => {
 
     const flat = new THREE.Group();
     flat.add(meshAt(0));
-    expect(normalizeModelHeight(flat, 1)).toBe(1);
+    const fallback = normalizeModelHeight(flat, 1);
+    expect(fallback).toBe(MIXAMO_FALLBACK_SCALE);
+    expect(Number.isFinite(fallback)).toBe(true);
+    expect(flat.scale.x).toBeGreaterThan(0);
+
+    const other = new THREE.Group();
+    other.add(meshAt(0));
+    expect(normalizeModelHeight(other, 1, 0.5)).toBe(0.5);
+  });
+
+  it('mide la geometría cuando el esqueleto aún no está posado', () => {
+    const rig = new THREE.Group();
+    rig.scale.setScalar(0.85);
+    const armature = new THREE.Group();
+    armature.scale.setScalar(0.01);
+    rig.add(armature);
+
+    const hip = new THREE.Bone();
+    hip.position.set(0, -0.954, -100.029);
+    const skinned = new THREE.SkinnedMesh(
+      new THREE.BoxGeometry(0.6, 1.8, 0.6),
+      new THREE.MeshStandardMaterial(),
+    );
+    skinned.add(hip);
+    skinned.bind(new THREE.Skeleton([hip]));
+    armature.add(skinned);
+
+    const measured = measureModelBounds(rig).getSize(new THREE.Vector3()).y;
+    expect(measured).toBeCloseTo(1.8 * 0.0085, 4);
+
+    const scale = normalizeModelHeight(rig);
+    const settled = measureModelBounds(rig);
+    expect(scale).toBeGreaterThan(50);
+    expect(settled.getSize(new THREE.Vector3()).y).toBeCloseTo(1.35, 3);
+    expect(settled.min.y).toBeCloseTo(0, 4);
+  });
+
+  it('desactiva el frustum culling del rig para que no desaparezca al mover la cámara', () => {
+    const root = new THREE.Group();
+    const plain = meshAt(1);
+    const skeleton = new THREE.Skeleton([new THREE.Bone()]);
+    const skinned = new THREE.SkinnedMesh(new THREE.BoxGeometry(0.4, 1.6, 0.4), new THREE.MeshStandardMaterial());
+    skinned.add(new THREE.Bone());
+    skinned.bind(skeleton);
+    root.add(plain);
+    root.add(skinned);
+
+    const hardened = hardenMeshes(root);
+
+    expect(hardened).toBe(2);
+    expect(plain.frustumCulled).toBe(false);
+    expect(skinned.frustumCulled).toBe(false);
+    expect(skinned.castShadow).toBe(true);
+    expect(skinned.receiveShadow).toBe(true);
+    applyFactionTint(root, 'b');
+    expect(skinned.frustumCulled).toBe(false);
   });
 
   it('orienta cada facción hacia el centro del tablero', () => {
@@ -180,12 +238,35 @@ describe('engine3d · cargador de modelos .glb', () => {
     await renderer.unmount();
   });
 
-  it('no pide red y no monta nada si el .glb no está publicado', async () => {
+  it('no monta nada cuando el tipo está marcado como ausente', async () => {
     modelAvailability.reset();
+    modelAvailability.markAbsent('r');
     const renderer = await ReactThreeTestRenderer.create(
       <ModelPiece type="r" color="b" fallback={<mesh name="sculpted-fallback" />} />,
     );
     expect(renderer.scene.findAll((node) => node.props.name === 'sculpted-fallback')).toHaveLength(0);
+    expect(renderer.scene.findAll((node) => node.props.name === 'model-r-b')).toHaveLength(0);
+    modelAvailability.reset();
     await renderer.unmount();
+  });
+
+  it('intenta cargar mientras el sondeo es inconcluso', () => {
+    modelAvailability.reset();
+    expect(modelAvailability.statusOf('p')).toBe('unknown');
+    expect(modelAvailability.isMissing('p')).toBe(false);
+    expect(modelAvailability.isLoadable('p')).toBe(true);
+    expect(modelAvailability.probeDone).toBe(false);
+  });
+
+  it('marca ausente tras un fallo real de carga y deja de reintentar', () => {
+    modelAvailability.reset();
+    modelAvailability.markAbsent('k');
+    expect(modelAvailability.isMissing('k')).toBe(true);
+    expect(modelAvailability.isLoadable('k')).toBe(false);
+    expect(modelAvailability.isAvailable('k')).toBe(false);
+    modelAvailability.markPresent('k');
+    expect(modelAvailability.isAvailable('k')).toBe(true);
+    expect(modelAvailability.isLoadable('k')).toBe(true);
+    modelAvailability.reset();
   });
 });

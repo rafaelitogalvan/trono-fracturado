@@ -12,8 +12,23 @@ de las siluetas esculpidas por código:
 | `knight.glb` | Caballo | respaldo esculpido |
 | `queen.glb` | Dama | respaldo esculpido |
 
-El cargador (`src/engine3d/ModelPiece.tsx`) comprueba la cabecera glTF de cada archivo con una petición
-por rango antes de pedirlo, así que un nombre ausente no genera errores de red ni rompe la escena.
+El cargador (`src/engine3d/ModelPiece.tsx`) comprueba la cabecera glTF de cada archivo con una petición por
+rango antes de pedirlo, así que un nombre ausente (404) ni siquiera llega a pedirse y no rompe la escena. Si
+el sondeo no es concluyente (error de red, tiempo agotado a 2,5 s) la pieza intenta cargar igualmente, y
+cualquier fallo real cae al respaldo esculpido.
+
+## Escala: mide la geometría, no el esqueleto
+
+Los tres archivos publicados traen la cadena `escena (≈0.85)` → `Armature (0.01)` → malla, con la geometría
+autorada a ~1.8 unidades. Eso significa que **sin normalizar se dibujan a ~0,015 unidades** del tablero
+(invisibles) y que Three calcula un `boundingBox`/`boundingSphere` de `SkinnedMesh` colapsado si el mezclador
+todavía no posó el esqueleto (las `boneMatrices` están a cero en el primer render).
+
+El cargador resuelve ambas cosas: mide la caja con `measureModelBounds` (geometría × `matrixWorld`, sin
+depender del esqueleto), aplica la escala necesaria (≈ 87× en estos archivos) y desactiva `frustumCulled` en
+todas las mallas del clon. Si la caja de geometría es degenerada usa `MIXAMO_FALLBACK_SCALE` (0.0135) y, si
+la instancia final no llega al 40 % de la altura objetivo, la pieza cae a su versión esculpida en lugar de
+quedar invisible.
 
 ## Requisitos del rig
 
@@ -24,8 +39,8 @@ por rango antes de pedirlo, así que un nombre ausente no genera errores de red 
   es el único sitio donde se corrige.
 - **Origen en el centro del pedestal.** La normalización eleva la malla hasta dejar su punto más bajo en
   `y = 0`, que es la superficie de la losa.
-- **Sin escala manual.** La altura se normaliza a `1.35` unidades de tablero y la escala por clase
-  (peón 0.82 → rey 1.08) la aplica el nodo raíz de la pieza.
+- **Sin escala manual.** La altura se normaliza a `1.35` unidades de tablero medidas sobre la geometría y la
+  escala por clase (peón 0.82 → rey 1.08) la aplica el nodo raíz de la pieza.
 - **Orientación por facción.** `pieceYaw()` gira cada bando 180° para que las dos facciones miren hacia el
   centro del tablero; el modelo hereda ese giro, no lo dupliques en el archivo.
 

@@ -39,7 +39,7 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # typecheck (tsc -b) + build de producción
 npm run preview    # sirve el build
-npm test           # suite completa (223 pruebas)
+npm test           # suite completa (228 pruebas)
 npm run lint       # oxlint
 ```
 
@@ -156,13 +156,20 @@ con `EffectComposer`: `Bloom` contenido (`intensity={0.3}`, `luminanceThreshold=
 `luminanceSmoothing={0.18}`) para que ningún emisivo genere halos cegadores, y `Vignette` cinematográfico
 (0.24 / 0.72).
 
-**Layout sin recortes**: la pantalla de batalla está fijada al viewport con `100dvw` × `100dvh`,
-`overflow: hidden`, relleno con `env(safe-area-inset-*)` (listo para empaquetar en Android) y grid de
-`grid-template-rows: auto minmax(0, 1fr)`; el cuerpo usa `minmax(0, 1fr) clamp(270px, 23vw, 360px)` y el
-panel derecho desplaza su contenido en lugar de recortarlo. El encabezado acota el nombre del comandante
-con `overflow: hidden` y elipsis, así que **LEGIÓN DE CENIZA** nunca desborda. Hay puntos de ruptura a
-1024 px, 720 px y 700 px de alto: el HUD pasa a dos columnas con el objetivo a lo ancho, el panel se limita
-a 30-34 `dvh` y el tablero conserva su relación 1:1 dentro del alto disponible.
+**Layout sin recortes**: la pantalla de batalla está fijada al viewport con `width: 100%` +
+`max-width: 100vw`, alto `100dvh`, `box-sizing: border-box` y `overflow: hidden`, con relleno
+`env(safe-area-inset-*)` (listo para empaquetar en Android) y grid de
+`grid-template-rows: auto minmax(0, 1fr)`. Se usa `100%` y no `100dvw` porque las unidades de viewport
+incluyen la barra de desplazamiento y empujaban el panel derecho fuera de pantalla en pantallas de 1280 y
+1366 px. `html`, `body` y `#root` llevan `overflow-x: hidden` y `max-width: 100%`. El cuerpo usa
+`minmax(0, 1fr) clamp(270px, 23vw, 360px)`; `.battle-body`, `.board-stage`, `.arena-canvas` y
+`.battle-panel` declaran `min-width: 0` / `min-height: 0` y el escenario es un contenedor de consulta
+(`container-type: size`), así que el lienzo 3D se dimensiona con `min(100cqw, 100cqh)`: siempre cuadrado,
+siempre dentro del hueco, sin desbordar ni deformarse. El panel derecho desplaza su contenido en lugar de
+recortarlo. El encabezado acota el nombre del comandante con `overflow: hidden` y elipsis, así que
+**LEGIÓN DE CENIZA** nunca desborda. Hay puntos de ruptura a 1024 px, 720 px y 700 px de alto: el HUD pasa
+a dos columnas con el objetivo a lo ancho, el panel se limita a 30-34 `dvh` y el tablero conserva su
+relación 1:1 dentro del alto disponible.
 
 **Tablero** (`Board3D.tsx`): 64 losas `RoundedBoxGeometry` con bisel, mármol envejecido con vetas doradas
 y obsidiana con runas grabadas. Las texturas se dibujan en `CanvasTexture` en tiempo de ejecución con un
@@ -194,16 +201,27 @@ aparece en incrustaciones rectangulares y en los ojos, y los emisivos bajaron a 
 reventar el tone mapping.
 
 **Modelos externos** (`engine3d/ModelPiece.tsx`): `pawn.glb`, `king.glb` y `bishop.glb` ya están publicados
-en `public/models/`; `rook.glb`, `knight.glb` y `queen.glb` siguen usando la silueta esculpida. Un sondeo al
-arrancar la escena valida la cabecera glTF de cada archivo (respuesta por rango) y sustituye la pieza
-correspondiente. Cada instancia se clona con `SkeletonUtils.clone`, así que las 32 piezas tienen esqueleto y
-mezclador independientes; `useAnimations` arranca `idle` en bucle **con un desfase inicial aleatorio** para
-que el ejército no respire al unísono, cambia a `walk` durante la marcha y dispara `attack`/`death` con
-`LoopOnce` + `clampWhenFinished = true` sincronizados con los actos del `CombatDirector`.
+en `public/models/`; `rook.glb`, `knight.glb` y `queen.glb` siguen usando la silueta esculpida y se cargan
+solos en cuanto aparezcan esos tres archivos. Cada instancia se clona con `SkeletonUtils.clone`, así que las
+32 piezas tienen esqueleto y mezclador independientes; `useAnimations` arranca `idle` en bucle **con un
+desfase inicial aleatorio** para que el ejército no respire al unísono, cambia a `walk` durante la marcha y
+dispara `attack`/`death` con `LoopOnce` + `clampWhenFinished = true` sincronizados con los actos del
+`CombatDirector`.
+
+El tamaño se mide **sobre la geometría** (`measureModelBounds`), no sobre el `Box3` del `SkinnedMesh`: antes
+de que el mezclador pose el esqueleto, las `boneMatrices` están a cero y el `boundingBox` calculado por Three
+colapsa a un punto. Esos rigs Mixamo traen `Armature` con escala `0.01` bajo un nodo de escena de ~0.85, de
+modo que una malla de 1,8 unidades se dibujaba a **0,015 unidades** (invisible) y además se descartaba por
+frustum culling con la esfera degenerada. Por eso el cargador mide la caja de la geometría, aplica la escala
+resultante (≈ 87× en estos archivos) y desactiva `frustumCulled` en todas las mallas del clon. Si la medida
+sale degenerada se usa `MIXAMO_FALLBACK_SCALE` (0.0135) y, si aun así la instancia no alcanza el 40 % de la
+altura objetivo, se lanza un error que devuelve la pieza a su escultura en lugar de dejarla invisible.
 
 | Ajuste | Valor |
 | --- | --- |
-| Altura normalizada | 1.35 unidades de tablero (escala por clase en el nodo raíz) |
+| Altura normalizada | 1.35 unidades de tablero medidas sobre la geometría (escala por clase en el nodo raíz) |
+| Frustum culling | desactivado en todas las mallas del clon |
+| Escala de respaldo | 0.0135 si la caja de geometría es degenerada |
 | Frente del rig | `+Z` verificado con los huesos `LeftToeBase`/`Toe_End` de los tres Mixamo |
 | Orientación | `pieceYaw()` gira cada facción 180° para mirar al centro del tablero |
 | Tinte Orden del Alba | `#fff6e2`, emisivo dorado 0.16, metalness 0.58 |
@@ -341,7 +359,7 @@ lista de efectos según clase de atacante, jaque, mate o enroque. Si el navegado
 
 ```
 npm run build   # tsc -b estricto + build de Vite
-npm test        # 223 pruebas
+npm test        # 228 pruebas
 npx oxlint      # 0 errores, 0 avisos
 ```
 
@@ -385,9 +403,10 @@ npx oxlint      # 0 errores, 0 avisos
 - 12 pruebas de audio: motor sin `AudioContext`, construcción de nodos por efecto, reanudación en la
   primera interacción, acotado y notificación de volumen, silencio y liberación; más el mapa de
   eventos (piedra, captura por clase, jaque, mate, coronación, enroque y desenlace).
-- 6 pruebas del layout: anclaje a `100dvw`/`100dvh` con `position: fixed` e insets seguros, grid
-  `minmax(0, 1fr)` en filas y columnas, panel con scroll propio, HUD en dos columnas, puntos de ruptura y
-  elipsis del nombre del comandante.
+- 7 pruebas del layout: anclaje al viewport con `position: fixed`, insets seguros y grid
+  `minmax(0, 1fr)` en filas y columnas; ausencia de desbordamiento horizontal (`max-width: 100vw`,
+  `box-sizing`, `min-width: 0` en escenario, lienzo y panel); panel con scroll propio, HUD en dos columnas,
+  puntos de ruptura y elipsis del nombre del comandante.
 - 15 pruebas de escena del diorama: además de las anteriores, muro frontal rebajado por debajo de las
   losas, ausencia de almenas frontales, cero aros `Torus`/`Ring` en las 32 piezas, seis alturas distintas
   y emblemas solo al activarlos.
@@ -395,10 +414,13 @@ npx oxlint      # 0 errores, 0 avisos
   clips `attack`/`hit`/`death` y chispas en el contacto.
 - 9 pruebas del registro de modelos: rutas por clase, resolución de clips por alias, animaciones ausentes,
   sondeo con respuesta y con fallo, idempotencia, notificación y ausencia de sondeo en SSR.
-- 12 pruebas del cargador `.glb`: tinte que conserva la textura y no muta el original, materiales en
-  arreglo y sombras, normalización a 1.35 con la pieza asentada en `y = 0`, orientación de cada facción
+- 16 pruebas del cargador `.glb`: tinte que conserva la textura y no muta el original, materiales en
+  arreglo y sombras, medición sobre la geometría con el esqueleto sin posar (rig de escala 0.01 que
+  colapsaba a un punto), normalización a 1.35 con la pieza asentada en `y = 0`, escala de respaldo cuando la
+  caja es degenerada, `frustumCulled` desactivado en mallas y `SkinnedMesh`, orientación de cada facción
   hacia el centro, desfase aleatorio de `idle`, `attack`/`death` en `LoopOnce` con congelación final,
-  `walk`/`idle` en bucle, parada del mezclador y `ModelBoundary` con respaldo y sin red si falta el archivo.
+  `walk`/`idle` en bucle, parada del mezclador, estados `unknown`/`present`/`absent` del registro y
+  `ModelBoundary` con respaldo.
 - 6 pruebas de los `.glb` publicados: contenedor glTF 2.0 válido, esqueleto con más de 20 huesos, mallas
   con material, los cuatro clips y el respaldo esculpido para torre, caballo y dama.
 - 5 pruebas de escena de ambientación: paleta de luces por capítulo, interpolación de niebla y fondo,

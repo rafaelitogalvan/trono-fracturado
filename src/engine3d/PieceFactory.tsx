@@ -12,8 +12,9 @@ import type { FactionMaterials } from './materials';
 import { ModelPiece } from './ModelPiece';
 import type { ClipPlayback } from './ModelPiece';
 import { ModelBoundary } from './models/ModelBoundary';
+import { modelAvailability } from './models/modelRegistry';
 import { MODEL_TARGET_HEIGHT, pieceYaw } from './models/modelTint';
-import { useModelAvailable } from './models/useModelAvailability';
+import { useModelStatus, useProbeDone } from './models/useModelAvailability';
 import { RIG_NODES } from './rig';
 import { createEmblemTexture } from './textures';
 
@@ -441,8 +442,10 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
   const Builder = BUILDERS[piece.type];
   const rootRef = useRef<THREE.Group>(null);
   const clipRef = useRef<ClipPlayback | null>(null);
-  const hasModel = useModelAvailable(piece.type);
+  const modelStatus = useModelStatus(piece.type);
+  const probeDone = useProbeDone();
   const [modelFailed, setModelFailed] = useState(false);
+  const showModel = (modelStatus === 'present' || (probeDone && modelStatus === 'unknown')) && !modelFailed;
   const showEmblems = useGameStore((state) => state.showEmblems);
   const position = useMemo(
     () => squareToWorld(ghostId ? piece.square : resolveMountSquare(piece.square)),
@@ -456,6 +459,11 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
   const handleClip = useCallback((play: ClipPlayback) => {
     clipRef.current = play;
   }, []);
+
+  const handleModelError = useCallback(() => {
+    modelAvailability.markAbsent(piece.type);
+    setModelFailed(true);
+  }, [piece.type]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -481,8 +489,8 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
       rotation={[0, rotation, 0]}
       scale={scale}
     >
-      {hasModel && !modelFailed ? (
-        <ModelBoundary onError={() => setModelFailed(true)} fallback={null}>
+      {showModel ? (
+        <ModelBoundary onError={handleModelError} fallback={null}>
           <ModelPiece
             type={piece.type}
             color={piece.color}
@@ -498,7 +506,7 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
           type={piece.type}
           color={piece.color}
           accent={accent}
-          height={hasModel && !modelFailed ? MODEL_TARGET_HEIGHT : PIECE_TOP[piece.type]}
+          height={showModel ? MODEL_TARGET_HEIGHT : PIECE_TOP[piece.type]}
         />
       ) : null}
     </group>

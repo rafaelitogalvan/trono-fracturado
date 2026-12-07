@@ -14,7 +14,6 @@ describe('interfaz · layout sin recortes', () => {
   it('ancla la pantalla de batalla al viewport dinámico', () => {
     const battle = block('.battle');
     expect(battle).toContain('100dvh');
-    expect(battle).toContain('100dvw');
     expect(battle).toContain('position: fixed');
     expect(battle).toContain('inset: 0');
     expect(battle).toContain('overflow: hidden');
@@ -22,6 +21,34 @@ describe('interfaz · layout sin recortes', () => {
     expect(battle).toContain('grid-template-columns: minmax(0, 1fr)');
     expect(battle).toContain('env(safe-area-inset-top)');
     expect(battle).toContain('env(safe-area-inset-bottom)');
+  });
+
+  it('no puede desbordarse en horizontal en pantallas de 1280 y 1366', () => {
+    const battle = block('.battle');
+    expect(battle).toContain('box-sizing: border-box');
+    expect(battle).toContain('max-width: 100vw');
+    expect(battle).toContain('width: 100%');
+    expect(battle).not.toContain('width: 100dvw');
+
+    expect(css).toContain('overflow-x: hidden');
+    expect(css).toContain('max-width: 100%;');
+
+    const body = block('.battle-body');
+    expect(body).toContain('max-width: 100%');
+
+    const stage = block('.board-stage');
+    expect(stage).toContain('min-width: 0');
+    expect(stage).toContain('max-width: 100%');
+    expect(stage).toContain('container-type: size');
+
+    const canvas = block('.arena-canvas');
+    expect(canvas).toContain('min-width: 0');
+    expect(canvas).toContain('min-height: 0');
+    expect(canvas).toContain('min(100cqw, 100cqh)');
+
+    const panel = block('.battle-panel');
+    expect(panel).toContain('min-width: 0');
+    expect(panel).toContain('max-width: 100%');
   });
 
   it('recorta con elipsis el nombre del comandante en vez de desbordar', () => {
@@ -50,6 +77,7 @@ describe('interfaz · layout sin recortes', () => {
     const canvas = block('.arena-canvas');
     expect(canvas).toContain('height: 100%');
     expect(canvas).toContain('aspect-ratio: 1');
+    expect(canvas).toContain('min(100cqw, 100cqh)');
   });
 
   it('permite desplazar el panel sin recortar la crónica', () => {

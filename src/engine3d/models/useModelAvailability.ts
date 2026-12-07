@@ -2,13 +2,22 @@ import { useSyncExternalStore } from 'react';
 import { useGLTF } from '@react-three/drei';
 import type { PieceType } from '../../core/types';
 import { modelAvailability } from './modelRegistry';
+import type { ModelStatus } from './modelRegistry';
 import { PIECE_TYPES, modelPath } from './pieceModels';
 
-export function useModelAvailable(type: PieceType): boolean {
+export function useModelStatus(type: PieceType): ModelStatus {
   return useSyncExternalStore(
     modelAvailability.subscribe,
-    () => modelAvailability.isAvailable(type),
-    () => false,
+    () => modelAvailability.statusOf(type),
+    () => 'unknown' as const,
+  );
+}
+
+export function useProbeDone(): boolean {
+  return useSyncExternalStore(
+    modelAvailability.subscribe,
+    () => modelAvailability.probeDone,
+    () => true,
   );
 }
 

@@ -6,6 +6,8 @@ export const MODEL_TARGET_HEIGHT = 1.35;
 
 export const MODEL_FORWARD_YAW = 0;
 
+export const MIXAMO_FALLBACK_SCALE = 0.0135;
+
 export function pieceYaw(color: PieceColor): number {
   return color === 'w' ? Math.PI : 0;
 }
@@ -58,6 +60,19 @@ export function tintMaterial(material: THREE.Material, color: PieceColor): THREE
   return clone;
 }
 
+export function hardenMeshes(root: THREE.Object3D): number {
+  let meshes = 0;
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    meshes += 1;
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  });
+  return meshes;
+}
+
 export function applyFactionTint(root: THREE.Object3D, color: PieceColor): void {
   root.traverse((child) => {
     const mesh = child as THREE.Mesh;
@@ -67,6 +82,7 @@ export function applyFactionTint(root: THREE.Object3D, color: PieceColor): void 
     mesh.material = Array.isArray(mesh.material) ? tinted : tinted[0];
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
   });
 }
 
@@ -74,20 +90,35 @@ export function rootScaleFor(type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'): number {
   return pieceScale(type) * 0.82;
 }
 
+export function measureModelBounds(root: THREE.Object3D): THREE.Box3 {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const local = new THREE.Box3();
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox;
+    if (!bounds) return;
+    local.copy(bounds).applyMatrix4(mesh.matrixWorld);
+    box.union(local);
+  });
+  return box;
+}
+
 export function normalizeModelHeight(
   object: THREE.Object3D,
   target = MODEL_TARGET_HEIGHT,
+  fallbackScale = MIXAMO_FALLBACK_SCALE,
 ): number {
-  object.updateWorldMatrix(true, true);
-  const box = new THREE.Box3().setFromObject(object);
-  const size = new THREE.Vector3();
-  box.getSize(size);
-  const scale = size.y > 0.0001 ? target / size.y : 1;
-  object.scale.multiplyScalar(scale);
-  object.updateWorldMatrix(true, true);
-  const scaled = new THREE.Box3().setFromObject(object);
-  object.position.y -= scaled.min.y;
-  return scale;
+  const size = measureModelBounds(object).getSize(new THREE.Vector3());
+  const scale = Number.isFinite(size.y) && size.y > 1e-5 ? target / size.y : fallbackScale;
+  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : fallbackScale;
+  object.scale.multiplyScalar(safeScale);
+  const seated = measureModelBounds(object);
+  const minY = Number.isFinite(seated.min.y) ? seated.min.y : 0;
+  object.position.y -= minY;
+  return safeScale;
 }
 
 export function idlePhase(duration: number, random: () => number = Math.random): number {

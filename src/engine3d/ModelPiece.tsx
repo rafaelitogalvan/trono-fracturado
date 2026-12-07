@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -6,11 +6,47 @@ import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.j
 import type { PieceColor, PieceType } from '../core/types';
 import { modelPath, resolveClipName } from './models/pieceModels';
 import type { PieceAnimation } from './models/pieceModels';
-import { MODEL_FORWARD_YAW, applyFactionTint, normalizeModelHeight } from './models/modelTint';
+import { modelAvailability } from './models/modelRegistry';
+import {
+  MODEL_FORWARD_YAW,
+  MODEL_TARGET_HEIGHT,
+  applyFactionTint,
+  hardenMeshes,
+  measureModelBounds,
+  normalizeModelHeight,
+} from './models/modelTint';
 import { fadeOutAction, startAction, startIdle, stopMixer } from './models/modelActions';
-import { useModelAvailable } from './models/useModelAvailability';
+import { useModelStatus } from './models/useModelAvailability';
 
 export type ClipPlayback = (name: PieceAnimation) => void;
+
+function cloneInstance(source: THREE.Object3D): THREE.Object3D {
+  try {
+    return cloneSkeleton(source);
+  } catch {
+    return source.clone(true);
+  }
+}
+
+const MIN_INSTANCE_HEIGHT = MODEL_TARGET_HEIGHT * 0.4;
+
+function assertInstanceHeight(root: THREE.Object3D): void {
+  const size = measureModelBounds(root).getSize(new THREE.Vector3());
+  if (!Number.isFinite(size.y) || size.y < MIN_INSTANCE_HEIGHT) {
+    throw new Error('instancia con escala degenerada');
+  }
+}
+
+function collectMaterials(root: THREE.Object3D): THREE.Material[] {
+  const found = new Set<THREE.Material>();
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) found.add(material);
+  });
+  return [...found];
+}
 
 interface LoadedModelProps {
   type: PieceType;
@@ -20,20 +56,30 @@ interface LoadedModelProps {
 
 function LoadedModel({ type, color, onReady }: LoadedModelProps): JSX.Element {
   const gltf = useGLTF(modelPath(type));
-  const group = useMemo(() => new THREE.Group(), []);
-  const cloned = useMemo(() => cloneSkeleton(gltf.scene), [gltf.scene]);
-  const { actions, mixer } = useAnimations(gltf.animations, group);
-  const clipNames = useMemo(() => gltf.animations.map((clip) => clip.name), [gltf.animations]);
   const current = useRef<THREE.AnimationAction | null>(null);
 
-  useEffect(() => {
+  const instance = useMemo(() => {
+    const group = new THREE.Group();
+    group.name = `model-${type}-${color}`;
+    const cloned = cloneInstance(gltf.scene);
+    hardenMeshes(cloned);
     applyFactionTint(cloned, color);
     normalizeModelHeight(cloned);
+    cloned.updateMatrixWorld(true);
     group.add(cloned);
+    assertInstanceHeight(group);
+    return group;
+  }, [gltf.scene, type, color]);
+
+  const { actions, mixer } = useAnimations(gltf.animations, instance);
+  const clipNames = useMemo(() => gltf.animations.map((clip) => clip.name), [gltf.animations]);
+
+  useEffect(() => {
+    const owned = collectMaterials(instance);
     return () => {
-      group.remove(cloned);
+      for (const material of owned) material.dispose();
     };
-  }, [cloned, color, group]);
+  }, [instance]);
 
   useEffect(() => {
     const play: ClipPlayback = (name) => {
@@ -46,13 +92,11 @@ function LoadedModel({ type, color, onReady }: LoadedModelProps): JSX.Element {
       current.current = action;
     };
 
-    const idleClip = resolveClipName(clipNames, 'idle');
-    if (idleClip) {
-      const idle = actions[idleClip];
-      if (idle) {
-        startIdle(idle);
-        current.current = idle;
-      }
+    const idleClip = resolveClipName(clipNames, 'idle') ?? clipNames[0] ?? null;
+    const idle = idleClip ? actions[idleClip] : null;
+    if (idle) {
+      startIdle(idle);
+      current.current = idle;
     }
 
     onReady?.(play);
@@ -62,7 +106,7 @@ function LoadedModel({ type, color, onReady }: LoadedModelProps): JSX.Element {
     };
   }, [actions, clipNames, mixer, onReady]);
 
-  return <primitive object={group} rotation={[0, MODEL_FORWARD_YAW, 0]} />;
+  return <primitive object={instance} rotation={[0, MODEL_FORWARD_YAW, 0]} />;
 }
 
 export function ModelPiece({
@@ -76,11 +120,19 @@ export function ModelPiece({
   onReady?: (play: ClipPlayback) => void;
   fallback?: ReactNode;
 }): JSX.Element | null {
-  const available = useModelAvailable(type);
-  if (!available) return null;
+  const status = useModelStatus(type);
+  const handleReady = useCallback(
+    (play: ClipPlayback) => {
+      modelAvailability.markPresent(type);
+      onReady?.(play);
+    },
+    [type, onReady],
+  );
+
+  if (status === 'absent') return null;
   return (
     <Suspense fallback={fallback}>
-      <LoadedModel type={type} color={color} onReady={onReady} />
+      <LoadedModel type={type} color={color} onReady={handleReady} />
     </Suspense>
   );
 }

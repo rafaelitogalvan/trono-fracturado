@@ -122,9 +122,11 @@ export function Board3D(): JSX.Element {
   const ambience = getAmbience(ambienceId);
 
   useEffect(() => {
-    void probePieceModels().then(() => {
-      preloadPieceModels();
-    });
+    void probePieceModels()
+      .then(() => {
+        preloadPieceModels();
+      })
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
