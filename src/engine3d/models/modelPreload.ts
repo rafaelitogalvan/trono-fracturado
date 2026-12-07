@@ -3,7 +3,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { PieceType } from '../../core/types';
 import { PIECE_TYPES, modelPath } from './pieceModels';
-import { attachKtx2 } from './ktx2Support';
+import { attachKtx2, waitForKtx2 } from './ktx2Support';
 import { modelAvailability } from './modelRegistry';
 
 export interface ModelPreloadState {
@@ -59,14 +59,14 @@ class ModelPreloadRegistry {
   start(loader?: ModelLoaderLike): Promise<ModelPreloadState> {
     if (this.state.ready) return Promise.resolve(this.state);
     if (this.flight) return this.flight;
-    this.flight = this.run(loader ?? createPieceLoader()).then((state) => {
+    this.flight = this.run(loader ?? createPieceLoader(), loader === undefined).then((state) => {
       this.flight = null;
       return state;
     });
     return this.flight;
   }
 
-  private async run(loader: ModelLoaderLike): Promise<ModelPreloadState> {
+  private async run(loader: ModelLoaderLike, awaitKtx2: boolean): Promise<ModelPreloadState> {
     const fractions = new Map<PieceType, number>();
     const failed: PieceType[] = [];
     let loaded = 0;
@@ -85,6 +85,8 @@ class ModelPreloadRegistry {
     };
 
     publish();
+
+    if (awaitKtx2) await waitForKtx2();
 
     await Promise.all(
       PIECE_TYPES.map(async (type) => {
