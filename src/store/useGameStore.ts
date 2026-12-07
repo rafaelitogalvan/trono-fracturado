@@ -7,9 +7,12 @@ import { evaluateMission } from '../campaign/objectives';
 import type { MissionOutcome, MissionSpec } from '../campaign/objectives';
 import { createClock, expiredSide, tickClock as advanceClock } from '../campaign/tempo';
 import type { ClockState, TimeControlId } from '../campaign/tempo';
+import { useEconomyStore } from './useEconomyStore';
 import { BOT_PROFILES, BotAI } from '../core/BotAI';
 import type { BotLevel, BotSearchResult } from '../core/BotAI';
 import { ChessEngine, STANDARD_FEN } from '../core/ChessEngine';
+import { analyzeBestHintAsync } from '../core/hintAdvisor';
+import type { TacticalHint } from '../core/hintAdvisor';
 import type {
   BoardPiece,
   BoardSquare,
@@ -97,6 +100,11 @@ export interface GameStore {
   hint: () => BotSearchResult | null;
   hintArrows: { from: BoardSquare; to: BoardSquare } | null;
   hintPending: boolean;
+  activeHint: TacticalHint | null;
+  hintNeedsCoins: boolean;
+  clearHint: () => void;
+  applyHint: () => void;
+  dismissHintCoins: () => void;
   requestHint: () => Promise<void>;
   loadFen: (fen: string) => void;
   setAmbience: (id: AmbienceId) => void;
@@ -174,6 +182,8 @@ function snapshotOf(engine: ChessEngine): EngineSnapshot {
 export const useGameStore = create<GameStore>()((set, get) => ({
   ...snapshotOf(session.engine),
   hintPending: false,
+  activeHint: null,
+  hintNeedsCoins: false,
   boardView: 'diorama',
   initialFen: session.engine.initialFen,
   selected: null,
@@ -244,12 +254,20 @@ export const useGameStore = create<GameStore>()((set, get) => ({
         clock: { ...state.clock, running: state.clock.running && !status.isGameOver },
         selected: null,
         legalTargets: [],
+        activeHint: null,
+        hintArrows: null,
         pendingPromotion: null,
         eventQueue: rest,
         activeEvent: first ?? null,
         isResolving: Boolean(first),
         banner: describeBanner(record),
       });
+      const playerWon =
+        (status.result === 'white' && state.playerColor === 'w') ||
+        (status.result === 'black' && state.playerColor === 'b');
+      if (status.isGameOver && state.mode === 'classic' && playerWon) {
+        useEconomyStore.getState().grantClassicWin();
+      }
       if (!first) void get().requestBotMove();
       return { status: 'applied', record };
     } catch (error) {
@@ -528,22 +546,38 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   requestHint: async () => {
     const state = get();
     if (state.hintPending || isBoardLocked(state) || state.turn !== state.playerColor) return;
-    if (state.hintArrows) {
-      set({ hintArrows: null });
+    if (state.activeHint) {
+      set({ hintArrows: null, activeHint: null });
+      return;
+    }
+    const purchase = useEconomyStore.getState().requestHint();
+    if (!purchase.granted) {
+      set({ hintNeedsCoins: true });
       return;
     }
     const generation = session.generation;
     set({ hintPending: true });
     try {
-      const bot = new BotAI(state.difficulty);
-      const result = await bot.searchAsync(state.fen, { timeBudgetMs: 700, maxDepth: 3 });
-      if (result && session.generation === generation && get().fen === state.fen && !isBoardLocked(get())) {
-        set({ hintArrows: { from: result.move.from, to: result.move.to } });
+      const hint = await analyzeBestHintAsync(state.fen, { depth: 4, timeBudgetMs: 650 });
+      if (hint && session.generation === generation && get().fen === state.fen && !isBoardLocked(get())) {
+        set({ hintArrows: { from: hint.best.from, to: hint.best.to }, activeHint: hint });
       }
     } finally {
       set({ hintPending: false });
     }
   },
+
+  clearHint: () => set({ hintArrows: null, activeHint: null }),
+
+  applyHint: () => {
+    const state = get();
+    const hint = state.activeHint;
+    if (!hint) return;
+    set({ hintArrows: null, activeHint: null, selected: hint.best.from, legalTargets: [] });
+    get().attemptMove(hint.best.from, hint.best.to, (hint.best.promotion ?? 'q') as PromotionSymbol);
+  },
+
+  dismissHintCoins: () => set({ hintNeedsCoins: false }),
 
   loadFen: (fen) => {
     session.generation += 1;

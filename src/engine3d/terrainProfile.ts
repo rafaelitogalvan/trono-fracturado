@@ -131,3 +131,9 @@ export function particleCount(preset: number, base: number): number {
   if (preset <= 0) return 0;
   return Math.max(0, Math.round(base * Math.min(1, preset)));
 }
+
+export function grassTuftCount(preset: 'low' | 'medium' | 'high'): number {
+  if (preset === 'low') return 300;
+  if (preset === 'medium') return 600;
+  return 900;
+}

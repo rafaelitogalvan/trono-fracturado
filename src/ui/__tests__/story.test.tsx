@@ -154,6 +154,7 @@ describe('historia · cinemática de diálogo', () => {
           detail: 'Malakor cae y el trono vuelve a estar entero.',
           reward: chapter.reward,
           rewardName: 'Corona partida',
+          coins: 60,
           campaignComplete: true,
         },
         onComplete: () => undefined,

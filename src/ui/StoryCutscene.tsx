@@ -229,6 +229,9 @@ export function StoryCutscene({
                 Reliquia obtenida: {reward.name}
               </p>
             ) : null}
+            {report.coins > 0 ? (
+              <p className="cutscene-report-coins">◉ +{report.coins} monedas de oro acreditadas</p>
+            ) : null}
           </div>
         ) : null}
 

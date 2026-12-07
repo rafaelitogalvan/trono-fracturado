@@ -20,8 +20,8 @@ describe('interfaz · render sin errores', () => {
   it('monta el menú principal', () => {
     const html = renderToString(createElement(App));
     expect(html).toContain('Fracturado');
-    expect(html).toContain('Batalla campal');
-    expect(html).toContain('Modo historia');
+    expect(html).toContain('Batalla Campal');
+    expect(html).toContain('Modo Historia');
   });
 
   it('monta el tablero con 64 casillas', () => {
@@ -41,7 +41,7 @@ describe('interfaz · render sin errores', () => {
     expect(panel).toContain('Moral del ejército');
     expect(
       renderToString(createElement(MainMenu, { onClassic: () => undefined, onCampaign: () => undefined })),
-    ).toContain('Batalla campal');
+    ).toContain('Batalla Campal');
     expect(renderToString(createElement(PromotionDialog))).toBe('');
   });
 

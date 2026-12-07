@@ -105,6 +105,8 @@ describe('engine3d · modelos .glb publicados', () => {
     expect(MODEL_TARGET_HEIGHT).toBeGreaterThan(1);
     expect(MODEL_TARGET_HEIGHT).toBeLessThan(2);
     expect(FACTION_TINT.w.color.getHex()).not.toBe(FACTION_TINT.b.color.getHex());
-    expect(FACTION_TINT.b.emissiveIntensity).toBeGreaterThan(FACTION_TINT.w.emissiveIntensity);
+    expect(FACTION_TINT.b.emissiveIntensity).toBeLessThanOrEqual(0.1);
+    expect(FACTION_TINT.w.emissiveIntensity).toBeGreaterThan(FACTION_TINT.b.emissiveIntensity);
+    expect(FACTION_TINT.b.color.getHex()).toBe(0x3b3840);
   });
 });

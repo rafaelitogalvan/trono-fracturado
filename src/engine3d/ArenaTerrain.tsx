@@ -1,15 +1,13 @@
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { JSX } from 'react';
-import { Environment, Lightformer, Sky, useGLTF } from '@react-three/drei';
+import { Environment, useGLTF, useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AmbienceId } from '../campaign/ambience';
-import { getAmbience } from '../campaign/ambience';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { qualityFor } from '../settings/preferences';
 import type { GraphicsQuality } from '../settings/preferences';
-import type { GroundKind } from './textures';
-import { createGroundTextures } from './textures';
+import { grassTuftCount } from './terrainProfile';
 import {
   TERRAIN_FLAT_RADIUS,
   TERRAIN_OUTER_RADIUS,
@@ -45,21 +43,21 @@ const PROPS: Record<AmbienceId, Prop[]> = {
     at('fence', -5.7, -1, 0.76, Math.PI / 2), at('fence', 5.6, 1.7, 0.76, Math.PI / 2),
   ],
   coast: [
-    { ...at('dock', 6.3, -4, 0.9, Math.PI / 2, -0.8) },
+    at('dock', 6.3, -4, 0.9, Math.PI / 2, -0.8),
     { ...at('ship', 9.3, -6.8, 3.7, -0.4, -0.75), motion: 'bob' },
     { ...at('rowboat', 7.3, 4, 0.7, 0.65, -0.83), motion: 'bob' },
     at('shore', 4.7, 5.2, 0.76, -0.5), at('shore', -6, -4.7, 0.85),
     { ...at('palm', -6.3, -5.5, 3.2, -0.4), motion: 'sway' },
+    { ...at('palm', -8.6, 4.9, 2.9, 1.1), motion: 'sway' },
   ],
   dawn: [
     at('fort', -6.8, -6.3, 4.1), at('inn', 6.6, -7, 3.4, -0.4), at('well', 5.8, 4.8, 1.2),
-    { ...at('palm', -8.4, 4.4, 3.1, 0.6), motion: 'sway' },
     ...ROCKS,
   ],
   obsidian: [
-    at('fort', 6.4, -6.1, 3.9), at('dock', -0.3, -6.5, 1.1, Math.PI / 2, -1),
+    at('fort', 6.4, -6.1, 3.9),
     { ...at('pine', -6.3, -8, 3.7), motion: 'sway' },
-    at('rock', -6, -4.6, 1.7), at('rock', 6, 4.4, 1.1, 0.75),
+    at('rock', -6, -4.6, 1.7), at('rock', 6, 4.4, 1.1, 0.75), at('rock', -0.3, -6.5, 1.1, Math.PI / 2, -1),
   ],
   storm: [
     { ...at('pine', -6, -5.7, 4), motion: 'sway' },
@@ -77,20 +75,36 @@ const PROPS: Record<AmbienceId, Prop[]> = {
   ],
 };
 
-const GROUND_FOR: Record<AmbienceId, GroundKind> = {
+type GroundKey = 'grass' | 'sand' | 'mud' | 'brick';
+
+const GROUND_ASSET: Record<GroundKey, string> = {
+  grass: 'aerial_grass_rock',
+  sand: 'coast_sand_rocks_02',
+  mud: 'brown_mud_leaves_01',
+  brick: 'castle_brick_02_red',
+};
+
+const GROUND_FOR: Record<AmbienceId, GroundKey> = {
   meadow: 'grass',
-  harvest: 'wheat',
+  harvest: 'mud',
   coast: 'sand',
   dawn: 'grass',
-  obsidian: 'obsidian',
-  storm: 'stone',
-  ruins: 'stone',
-  inferno: 'obsidian',
+  obsidian: 'brick',
+  storm: 'brick',
+  ruins: 'brick',
+  inferno: 'brick',
 };
+
+const GRASS_AMBIENCES: ReadonlySet<AmbienceId> = new Set<AmbienceId>(['meadow', 'dawn', 'harvest']);
 
 const WIND_FOR: Record<AmbienceId, number> = {
   meadow: 1.1, harvest: 1.35, coast: 1.6, dawn: 1.0, obsidian: 0.8, storm: 2.1, ruins: 0.7, inferno: 1.2,
 };
+
+const HDRI_DAY = '/hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr';
+const HDRI_NIGHT = '/hdri/dikhololo_night_1k.hdr';
+
+const NIGHT_AMBIENCES: ReadonlySet<AmbienceId> = new Set<AmbienceId>(['storm', 'obsidian', 'inferno', 'ruins']);
 
 const MOTES_FOR: Record<AmbienceId, { base: number; color: string; rise: number; size: number }> = {
   meadow: { base: 110, color: '#f2d79a', rise: 0.22, size: 0.05 },
@@ -103,69 +117,66 @@ const MOTES_FOR: Record<AmbienceId, { base: number; color: string; rise: number;
   inferno: { base: 150, color: '#ff8a3c', rise: 0.55, size: 0.06 },
 };
 
-const groundCache = new Map<GroundKind, THREE.MeshStandardMaterial>();
+const GRASS_URL = '/scenery/grass_medium_01.glb';
 
-function groundMaterial(kind: GroundKind): THREE.MeshStandardMaterial {
-  const cached = groundCache.get(kind);
-  if (cached) return cached;
-  const textures = createGroundTextures(kind);
-  for (const texture of [textures.albedo, textures.bump, textures.roughness]) {
-    texture.repeat.set(9, 9);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-  }
-  const material = new THREE.MeshStandardMaterial({
-    map: textures.albedo,
-    bumpMap: textures.bump,
-    bumpScale: 0.55,
-    roughnessMap: textures.roughness,
-    roughness: kind === 'sand' ? 0.82 : 0.95,
-    metalness: 0.04,
-  });
-  groundCache.set(kind, material);
-  return material;
+const WIND_SHADER_KEY = 'arena-grass-wind-v1';
+
+function useGroundMaterial(kind: GroundKey): THREE.MeshStandardMaterial {
+  const id = GROUND_ASSET[kind];
+  const diff = useTexture(`/textures/${id}_diff_1k.jpg`);
+  const nor = useTexture(`/textures/${id}_nor_gl_1k.jpg`);
+  const rough = useTexture(`/textures/${id}_rough_1k.jpg`);
+  return useMemo(() => {
+    const albedo = diff.clone();
+    albedo.colorSpace = THREE.SRGBColorSpace;
+    const normal = nor.clone();
+    normal.colorSpace = THREE.NoColorSpace;
+    const roughness = rough.clone();
+    roughness.colorSpace = THREE.NoColorSpace;
+    for (const texture of [albedo, normal, roughness]) {
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(kind === 'brick' ? 7 : 9, kind === 'brick' ? 7 : 9);
+      texture.anisotropy = 8;
+      texture.needsUpdate = true;
+    }
+    return new THREE.MeshStandardMaterial({
+      map: albedo,
+      normalMap: normal,
+      roughnessMap: roughness,
+      roughness: kind === 'sand' ? 0.86 : 0.95,
+      metalness: 0.03,
+      normalScale: new THREE.Vector2(kind === 'sand' ? 0.7 : 1, kind === 'sand' ? 0.7 : 1),
+    });
+  }, [diff, nor, rough, kind]);
 }
 
-function Terrain({ kind }: { kind: GroundKind }): JSX.Element {
+function Terrain({ kind }: { kind: GroundKey }): JSX.Element {
   const geometry = useMemo(() => {
     const plane = new THREE.PlaneGeometry(34, 34, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
     plane.rotateX(-Math.PI / 2);
     const position = plane.attributes.position as THREE.BufferAttribute;
     for (let index = 0; index < position.count; index += 1) {
-      const x = position.getX(index);
-      const z = position.getZ(index);
-      position.setY(index, terrainHeight(x, z));
+      position.setY(index, terrainHeight(position.getX(index), position.getZ(index)));
     }
     position.needsUpdate = true;
     plane.computeVertexNormals();
     return plane;
   }, []);
-  const material = useMemo(() => groundMaterial(kind), [kind]);
-  return (
-    <mesh name="arena-ground" geometry={geometry} material={material} position={[0, -0.62, 0]} receiveShadow />
-  );
+  const material = useGroundMaterial(kind);
+  return <mesh name="arena-ground" geometry={geometry} material={material} position={[0, -0.62, 0]} receiveShadow />;
 }
 
-function ArenaHorizon({ ambience, quality }: { ambience: AmbienceId; quality: GraphicsQuality }): JSX.Element {
-  const palette = getAmbience(ambience);
-  const sun = useMemo(() => {
-    const vector = new THREE.Vector3(...palette.key.position).normalize().multiplyScalar(120);
-    return [vector.x, Math.max(12, vector.y), vector.z] as [number, number, number];
-  }, [palette.key.position]);
-  const rayleigh = ambience === 'storm' ? 0.7 : ambience === 'inferno' ? 2.4 : 1.6;
-  const turbidity = ambience === 'storm' ? 12 : ambience === 'inferno' ? 14 : 6.5;
+function ArenaSky({ ambience }: { ambience: AmbienceId }): JSX.Element {
+  const file = NIGHT_AMBIENCES.has(ambience) ? HDRI_NIGHT : HDRI_DAY;
   return (
-    <group name="arena-horizon">
-      <Sky distance={2400} sunPosition={sun} rayleigh={rayleigh} turbidity={turbidity} mieCoefficient={0.006} mieDirectionalG={0.78} />
-      {quality.particles >= 0.5 ? (
-        <Environment resolution={quality.particles > 0.9 ? 128 : 64} frames={1}>
-          <Lightformer form="rect" intensity={2.1} color={palette.fill.sky} position={[0, 6, -8]} scale={[16, 8, 1]} />
-          <Lightformer form="rect" intensity={1.1} color={palette.rim.color} position={[-9, 4, 3]} scale={[8, 10, 1]} />
-          <Lightformer form="ring" intensity={0.8} color={palette.torch.color} position={[8, 2, 4]} scale={5} />
-          <Lightformer form="rect" intensity={0.55} color={palette.fill.ground} position={[0, -6, 0]} scale={[18, 18, 1]} rotation={[Math.PI / 2, 0, 0]} />
-        </Environment>
-      ) : null}
-    </group>
+    <Environment
+      files={file}
+      background
+      backgroundBlurriness={0.2}
+      backgroundIntensity={ambience === 'inferno' ? 0.55 : 0.85}
+      environmentIntensity={ambience === 'inferno' ? 0.7 : 1}
+    />
   );
 }
 
@@ -227,8 +238,7 @@ function Water({ position, scale }: { position: Position; scale: Position }): JS
     for (let index = 0; index < attribute.count; index += 1) {
       const x = base[index * 3];
       const y = base[index * 3 + 1];
-      const wave = Math.sin(x * 7.4 + time * 1.35) * 0.011 + Math.sin(y * 9.1 - time * 1.05) * 0.009;
-      attribute.setZ(index, wave);
+      attribute.setZ(index, Math.sin(x * 7.4 + time * 1.35) * 0.011 + Math.sin(y * 9.1 - time * 1.05) * 0.009);
     }
     attribute.needsUpdate = true;
     surface.computeVertexNormals();
@@ -240,51 +250,79 @@ function Water({ position, scale }: { position: Position; scale: Position }): JS
   );
 }
 
-function BladeField({
-  kind,
-  count,
-  wind,
-  color,
-  height,
-}: {
-  kind: 'grass' | 'wheat';
-  count: number;
-  wind: number;
-  color: string;
-  height: number;
-}): JSX.Element | null {
+function GrassTufts({ count, wind }: { count: number; wind: number }): JSX.Element | null {
   const meshRef = useRef<THREE.InstancedMesh>(null);
-  const points = useMemo(() => scatterField(count, kind === 'wheat' ? 9021 : 4471), [count, kind]);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const geometry = useMemo(() => {
-    const plane = new THREE.PlaneGeometry(0.085, height, 1, 2);
-    plane.translate(0, height / 2, 0);
-    return plane;
-  }, [height]);
-  const material = useMemo(
-    () => new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.86, metalness: 0.02 }),
-    [color],
+  const { scene } = useGLTF(GRASS_URL);
+  const windUniform = useRef<{ value: number } | null>(null);
+
+  const tuft = useMemo(() => {
+    const source = { geometry: null as THREE.BufferGeometry | null, material: null as THREE.MeshStandardMaterial | null };
+    scene.traverse((child) => {
+      if (!(child instanceof THREE.Mesh) || source.geometry) return;
+      source.geometry = child.geometry.clone();
+      source.material = (child.material as THREE.MeshStandardMaterial).clone();
+    });
+    if (!source.geometry || !source.material) return null;
+    const material = source.material;
+    material.transparent = false;
+    material.alphaTest = 0.35;
+    material.depthWrite = true;
+    material.side = THREE.DoubleSide;
+    material.roughness = 0.86;
+    material.metalness = 0.02;
+    const uTime = { value: 0 };
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = uTime;
+      shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec3 instanceOrigin = instanceMatrix[3].xyz;
+        float phase = instanceOrigin.x * 0.7 + instanceOrigin.z * 0.9;
+        float sway = sin(uTime * 1.6 + phase) * 0.16 + sin(uTime * 2.7 + phase * 1.6) * 0.05;
+        float lift = max(position.y, 0.0);
+        transformed.x += sway * lift;
+        transformed.z += sway * 0.55 * lift;`,
+      );
+    };
+    material.customProgramCacheKey = () => WIND_SHADER_KEY;
+    return { geometry: source.geometry, material, uTime };
+  }, [scene]);
+
+  const placements = useMemo(
+    () => scatterField(count, 6151, TERRAIN_FLAT_RADIUS + 0.2, TERRAIN_OUTER_RADIUS * 0.88),
+    [count],
   );
 
-  useFrame((state) => {
+  useLayoutEffect(() => {
     const mesh = meshRef.current;
-    if (!mesh) return;
-    const time = state.clock.elapsedTime;
-    for (let index = 0; index < points.length; index += 1) {
-      const point = points[index];
-      const sway = windOffset(time, point.phase, 0.32 * wind, 1.7);
-      dummy.position.set(point.x, point.y - 0.6, point.z);
-      dummy.rotation.set(sway * 0.35, point.phase, sway);
-      dummy.scale.setScalar(point.scale * (kind === 'wheat' ? 1.15 : 1));
+    if (!mesh || !tuft) return;
+    windUniform.current = tuft.uTime;
+    const dummy = new THREE.Object3D();
+    for (let index = 0; index < placements.length; index += 1) {
+      const point = placements[index];
+      dummy.position.set(point.x, point.y - 0.62, point.z);
+      dummy.rotation.set(0, point.phase, 0);
+      dummy.scale.setScalar(0.55 + point.scale * 0.5);
       dummy.updateMatrix();
       mesh.setMatrixAt(index, dummy.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
+  }, [placements, tuft]);
+
+  useFrame((state) => {
+    const uTime = windUniform.current;
+    if (uTime) uTime.value = state.clock.elapsedTime * wind;
   });
 
-  if (count <= 0) return null;
+  if (!tuft || count <= 0) return null;
   return (
-    <instancedMesh ref={meshRef} name={`arena-${kind}`} args={[geometry, material, count]} castShadow={false} receiveShadow={false} />
+    <instancedMesh
+      ref={meshRef}
+      name="arena-grass"
+      args={[tuft.geometry, tuft.material, count]}
+      castShadow={false}
+      receiveShadow
+    />
   );
 }
 
@@ -337,8 +375,7 @@ function Motes({ ambience, count }: { ambience: AmbienceId; count: number }): JS
   useFrame((state, delta) => {
     const points = pointsRef.current;
     if (!points) return;
-    const cloud = points.geometry as THREE.BufferGeometry;
-    const attribute = cloud.attributes.position as THREE.BufferAttribute;
+    const attribute = (points.geometry as THREE.BufferGeometry).attributes.position as THREE.BufferAttribute;
     const time = state.clock.elapsedTime;
     for (let index = 0; index < attribute.count; index += 1) {
       const y = attribute.getY(index) + delta * spec.rise;
@@ -351,50 +388,8 @@ function Motes({ ambience, count }: { ambience: AmbienceId; count: number }): JS
   if (count <= 0) return null;
   return (
     <points ref={pointsRef} name="arena-motes" geometry={geometry}>
-      <pointsMaterial
-        color={spec.color}
-        size={spec.size}
-        sizeAttenuation
-        transparent
-        opacity={0.72}
-        depthWrite={false}
-      />
+      <pointsMaterial color={spec.color} size={spec.size} sizeAttenuation transparent opacity={0.72} depthWrite={false} />
     </points>
-  );
-}
-
-export function ArenaTerrain({ ambience }: { ambience: AmbienceId }): JSX.Element {
-  const quality = qualityFor(useSettingsStore((state) => state.graphics));
-  const wind = WIND_FOR[ambience];
-  const kind = GROUND_FOR[ambience];
-  const coast = ambience === 'coast';
-  const aquatic = coast || ambience === 'obsidian';
-  const blades = ambience === 'harvest' ? particleCount(quality.particles, 190) : particleCount(quality.particles, 210);
-  const motes = particleCount(quality.particles, MOTES_FOR[ambience].base);
-
-  return (
-    <group name="arena-terrain">
-      <ArenaHorizon ambience={ambience} quality={quality} />
-      <Terrain kind={kind} />
-      {coast ? <Surface asset="sand.glb" position={[0.1, -0.61, 0]} scale={[9.5, 0.74, 12]} /> : null}
-      {aquatic ? <Water position={[16, -0.48, -0.5]} scale={[11, 0.44, 16]} /> : null}
-      {PROPS[ambience].map((prop) => (
-        <SceneryProp key={prop.model + prop.at.join(':')} prop={prop} wind={wind} />
-      ))}
-      {ambience === 'harvest' ? (
-        <BladeField kind="wheat" count={blades} wind={wind} color="#c8a752" height={0.62} />
-      ) : null}
-      {ambience === 'meadow' || ambience === 'dawn' ? (
-        <BladeField kind="grass" count={blades} wind={wind} color="#7d8f46" height={0.42} />
-      ) : null}
-      {ambience === 'ruins' || ambience === 'inferno' || ambience === 'storm' ? (
-        <>
-          <Banner position={[-4.9, 1.9, -5.4]} color="#8e2f28" phase={0.4} />
-          <Banner position={[5.1, 1.8, -5.6]} color="#2b3a5c" phase={2.1} />
-        </>
-      ) : null}
-      <Motes ambience={ambience} count={motes} />
-    </group>
   );
 }
 
@@ -414,4 +409,35 @@ function Surface({ asset, position, scale, tint }: { asset: string; position: Po
     return model;
   }, [scene, tint]);
   return <primitive object={surface} position={position} scale={scale} />;
+}
+
+export function ArenaTerrain({ ambience }: { ambience: AmbienceId }): JSX.Element {
+  const preset = useSettingsStore((state) => state.graphics);
+  const quality: GraphicsQuality = qualityFor(preset);
+  const wind = WIND_FOR[ambience];
+  const kind = GROUND_FOR[ambience];
+  const coast = ambience === 'coast';
+  const aquatic = coast || ambience === 'obsidian';
+  const tufts = GRASS_AMBIENCES.has(ambience) ? grassTuftCount(preset) : 0;
+  const motes = particleCount(quality.particles, MOTES_FOR[ambience].base);
+
+  return (
+    <group name="arena-terrain">
+      <ArenaSky ambience={ambience} />
+      <Terrain key={kind} kind={kind} />
+      {coast ? <Surface asset="sand.glb" position={[0.1, -0.61, 0]} scale={[9.5, 0.74, 12]} /> : null}
+      {aquatic ? <Water position={[16, -0.48, -0.5]} scale={[11, 0.44, 16]} /> : null}
+      {PROPS[ambience].map((prop) => (
+        <SceneryProp key={prop.model + prop.at.join(':')} prop={prop} wind={wind} />
+      ))}
+      {tufts > 0 ? <GrassTufts count={tufts} wind={wind} /> : null}
+      {ambience === 'ruins' || ambience === 'inferno' || ambience === 'storm' ? (
+        <>
+          <Banner position={[-4.9, 1.9, -5.4]} color="#8e2f28" phase={0.4} />
+          <Banner position={[5.1, 1.8, -5.6]} color="#2b3a5c" phase={2.1} />
+        </>
+      ) : null}
+      <Motes ambience={ambience} count={motes} />
+    </group>
+  );
 }

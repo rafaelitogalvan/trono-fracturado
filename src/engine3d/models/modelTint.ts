@@ -35,14 +35,14 @@ export const FACTION_TINT: Record<PieceColor, FactionTint> = {
     rimPower: 2.6,
   },
   b: {
-    color: new THREE.Color('#38282e'),
+    color: new THREE.Color('#3b3840'),
     emissive: new THREE.Color('#ff3b1f'),
-    emissiveIntensity: 0.32,
-    metalnessDelta: 0.1,
-    roughnessDelta: -0.06,
+    emissiveIntensity: 0.08,
+    metalnessDelta: 0.14,
+    roughnessDelta: -0.05,
     rimColor: new THREE.Color('#ff3b1f'),
-    rimIntensity: 0.32,
-    rimPower: 2.0,
+    rimIntensity: 0.1,
+    rimPower: 3.2,
   },
 };
 

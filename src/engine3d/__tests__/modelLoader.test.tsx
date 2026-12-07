@@ -61,11 +61,12 @@ describe('engine3d · cargador de modelos .glb', () => {
 
     expect(dawn.metalness).toBeCloseTo(0.38, 5);
     expect(dawn.roughness).toBeCloseTo(0.68, 5);
-    expect(ash.metalness).toBeCloseTo(0.3, 5);
-    expect(ash.roughness).toBeCloseTo(0.74, 5);
+    expect(ash.metalness).toBeCloseTo(0.34, 5);
+    expect(ash.roughness).toBeCloseTo(0.75, 5);
     expect(dawn.color.getHex()).not.toBe(ash.color.getHex());
     const brightness = (color: THREE.Color) => color.r + color.g + color.b;
     expect(brightness(dawn.color)).toBeGreaterThan(brightness(ash.color) * 3);
+    expect(ash.emissiveIntensity).toBeLessThanOrEqual(0.1);
   });
 
   it('inyecta el fresnel de facci\u00f3n en el shader del material clonado', () => {

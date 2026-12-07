@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { GEO, PIECE_TOP, pieceHeight } from '../geometry';
@@ -12,9 +13,7 @@ import {
 import {
   createEmberSprite,
   createEmblemTexture,
-  createGroundTextures,
   emblemStyle,
-  GROUND_KINDS,
   createFlameTexture,
   createMarbleTextures,
   createSlateTextures,
@@ -171,16 +170,20 @@ describe('engine3d · texturas procedurales', () => {
     expect(emblemStyle('b').border).toBe('#ff3b1f');
   });
 
-  it('genera los suelos PBR de cada arena con sus tres mapas', () => {
-    for (const kind of ['grass', 'wheat', 'sand', 'obsidian', 'stone'] as const) {
-      const ground = createGroundTextures(kind);
-      expect(ground.albedo, kind).toBeTruthy();
-      expect(ground.bump, kind).toBeTruthy();
-      expect(ground.roughness, kind).toBeTruthy();
-      expect(ground.emissive, kind).toBeTruthy();
+  it('publica los mapas PBR reales y los HDRI de Poly Haven', () => {
+    const textures = ['aerial_grass_rock', 'coast_sand_rocks_02', 'brown_mud_leaves_01', 'castle_brick_02_red'];
+    for (const id of textures) {
+      for (const map of ['diff', 'nor_gl', 'rough']) {
+        const file = new URL(`../../../public/textures/${id}_${map}_1k.jpg`, import.meta.url);
+        expect(existsSync(file), `falta ${id}_${map}_1k.jpg`).toBe(true);
+      }
     }
-    expect(GROUND_KINDS.grass.albedo[0]).not.toBe(GROUND_KINDS.sand.albedo[0]);
-    expect(GROUND_KINDS.obsidian.roughness).toBeLessThan(GROUND_KINDS.grass.roughness);
+    for (const hdri of ['kloofendal_48d_partly_cloudy_puresky_1k.hdr', 'dikhololo_night_1k.hdr']) {
+      const file = new URL(`../../../public/hdri/${hdri}`, import.meta.url);
+      expect(existsSync(file), `falta ${hdri}`).toBe(true);
+    }
+    const grass = new URL('../../../public/scenery/grass_medium_01.glb', import.meta.url);
+    expect(existsSync(grass)).toBe(true);
   });
 
   it('no lanza sin DOM (renderizado del servidor)', () => {

@@ -9,6 +9,7 @@ import { PortraitAvatar } from './PortraitAvatar';
 import { resolveTurnIndicator } from './hudStatus';
 
 import { BattleControls } from './BattleControls';
+import { HintBanner, HintWalletBadge } from './HintBanner';
 
 interface GameHUDProps {
   onSettings: () => void;
@@ -39,6 +40,7 @@ export function GameHUD({ onSettings }: GameHUDProps): JSX.Element {
   const actorIsPlayer = indicator.turn === playerColor;
 
   return (
+    <>
     <header className="hud field-hud">
       <div className={`hud-side ${actorIsPlayer ? 'is-active' : ''}`}>
         <PortraitAvatar key={playerCommander.id} character={playerCommander} size={40} speaking={actorIsPlayer} />
@@ -67,8 +69,11 @@ export function GameHUD({ onSettings }: GameHUDProps): JSX.Element {
           {showClock ? <p className="hud-role">{formatClock(rivalMs)}</p> : null}
         </div>
         <PortraitAvatar character={campaignRival ?? rivalCommander} size={40} speaking={!actorIsPlayer} />
+        <HintWalletBadge />
         <BattleControls onSettings={onSettings} />
       </div>
     </header>
+    <HintBanner />
+    </>
   );
 }

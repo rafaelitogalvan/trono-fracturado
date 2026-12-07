@@ -16,6 +16,7 @@ import {
   unlockedCosmetics,
 } from '../campaign/progress';
 import type { CampaignProgress } from '../campaign/progress';
+import { useEconomyStore } from './useEconomyStore';
 
 export type CampaignPhase = 'menu' | 'prologue' | 'battle' | 'epilogue';
 
@@ -28,6 +29,7 @@ export interface BattleReport {
   reward: string | null;
   rewardName: string | null;
   campaignComplete: boolean;
+  coins: number;
 }
 
 export interface CampaignStore {
@@ -98,6 +100,7 @@ export const useCampaignStore = create<CampaignStore>()((set, get) => ({
       reward: null,
       rewardName: null,
       campaignComplete: false,
+      coins: 0,
     };
     if (!chapter) {
       set({ report: base, phase: 'epilogue' });
@@ -122,8 +125,9 @@ export const useCampaignStore = create<CampaignStore>()((set, get) => ({
       rewardName: cosmetic ? cosmetic.name : null,
       campaignComplete: isCampaignComplete(progress),
     };
-    set({ progress, report, phase: 'epilogue' });
-    return report;
+    const coins = useEconomyStore.getState().grantChapter();
+    set({ progress, report: { ...report, coins: coins.amount }, phase: 'epilogue' });
+    return { ...report, coins: coins.amount };
   },
 
   retryChapter: () => {

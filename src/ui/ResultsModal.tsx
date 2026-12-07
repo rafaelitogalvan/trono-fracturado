@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { playInterfaceSound } from '../audio/useSoundBridge';
 import { FACTIONS } from '../campaign/factions';
 import type { GameStatus, MoveRecord, PieceColor } from '../core/types';
+import { useEconomyStore } from '../store/useEconomyStore';
 import { battleSummary, endReasonLabel } from './hudStatus';
 
 interface ResultsModalProps {
@@ -31,6 +32,8 @@ export function ResultsModal({
   children,
 }: ResultsModalProps): JSX.Element {
   const summary = battleSummary(history);
+  const lastReward = useEconomyStore((state) => state.lastReward);
+  const reward = lastReward && lastReward.kind === 'classic' ? lastReward : null;
   const winnerFaction = FACTIONS[status.winner === 'b' ? 'ash' : 'dawn'];
   const outcome = status.result === 'draw' ? 'draw' : status.winner === playerColor ? 'win' : 'loss';
 
@@ -70,6 +73,7 @@ export function ResultsModal({
             <dd>{summary.checks}</dd>
           </div>
         </dl>
+        {reward ? <p className="results-reward">◉ +{reward.amount} monedas de oro por la victoria</p> : null}
         {children}
         <div className="panel-actions">
           <button
