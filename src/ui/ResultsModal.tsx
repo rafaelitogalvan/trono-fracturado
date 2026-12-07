@@ -54,7 +54,7 @@ export function ResultsModal({
         <h2 className="modal-title">{headline(status, playerColor)}</h2>
         <p className="results-cause">
           <span className="results-cause-tag">{endReasonLabel(status.endReason)}</span>
-          {status.winner ? <span className="battle-result-winner">{winnerFaction.name}</span> : null}
+          <span className="battle-result-winner">{status.winner ? winnerFaction.name : 'sin vencedor'}</span>
         </p>
         <dl className="results-stats">
           <div>
