@@ -1,0 +1,15 @@
+import type { CharacterId } from '../campaign/characters';
+
+export const PORTRAIT_SOURCES: Partial<Record<CharacterId, string[]>> = {
+  alistair: ['/portraits/alistair.webp', '/portraits/alistair.jpg'],
+  vespera: ['/portraits/vespera.webp', '/portraits/vespera.jpg'],
+  malakor: ['/portraits/malakor.webp', '/portraits/malakor.jpg'],
+};
+
+export function portraitSources(id: CharacterId): string[] {
+  return PORTRAIT_SOURCES[id] ?? [];
+}
+
+export function hasRealPortrait(id: CharacterId): boolean {
+  return portraitSources(id).length > 0;
+}
