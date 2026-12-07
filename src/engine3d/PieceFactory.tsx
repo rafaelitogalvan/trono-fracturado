@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import * as THREE from 'three';
 import { combatDirector, createPieceHandle } from '../animation/CombatDirector';
@@ -9,8 +9,10 @@ import { useGameStore } from '../store/useGameStore';
 import { PIECE_Y, PIECE_TOP, GEO, pieceScale, squareToWorld } from './geometry';
 import { materialsForColor } from './materials';
 import type { FactionMaterials } from './materials';
-import { ModelPiece } from './models/ModelPiece';
-import type { ClipPlayback } from './models/ModelPiece';
+import { ModelPiece } from './ModelPiece';
+import type { ClipPlayback } from './ModelPiece';
+import { ModelBoundary } from './models/ModelBoundary';
+import { MODEL_TARGET_HEIGHT, pieceYaw } from './models/modelTint';
 import { useModelAvailable } from './models/useModelAvailability';
 import { RIG_NODES } from './rig';
 import { createEmblemTexture } from './textures';
@@ -440,12 +442,13 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
   const rootRef = useRef<THREE.Group>(null);
   const clipRef = useRef<ClipPlayback | null>(null);
   const hasModel = useModelAvailable(piece.type);
+  const [modelFailed, setModelFailed] = useState(false);
   const showEmblems = useGameStore((state) => state.showEmblems);
   const position = useMemo(
     () => squareToWorld(ghostId ? piece.square : resolveMountSquare(piece.square)),
     [piece.square, ghostId],
   );
-  const rotation = piece.color === 'b' ? Math.PI : 0;
+  const rotation = pieceYaw(piece.color);
   const scale = pieceScale(piece.type) * 0.82;
   const lift = selected ? 0.06 : 0;
   const accent = piece.color === 'w' ? '#f0d68f' : '#ff8c6a';
@@ -478,9 +481,25 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
       rotation={[0, rotation, 0]}
       scale={scale}
     >
-      {hasModel ? <ModelPiece type={piece.type} onReady={handleClip} /> : <Builder materials={materials} />}
+      {hasModel && !modelFailed ? (
+        <ModelBoundary onError={() => setModelFailed(true)} fallback={null}>
+          <ModelPiece
+            type={piece.type}
+            color={piece.color}
+            onReady={handleClip}
+            fallback={<Builder materials={materials} />}
+          />
+        </ModelBoundary>
+      ) : (
+        <Builder materials={materials} />
+      )}
       {showEmblems ? (
-        <Emblem type={piece.type} color={piece.color} accent={accent} height={PIECE_TOP[piece.type]} />
+        <Emblem
+          type={piece.type}
+          color={piece.color}
+          accent={accent}
+          height={hasModel && !modelFailed ? MODEL_TARGET_HEIGHT : PIECE_TOP[piece.type]}
+        />
       ) : null}
     </group>
   );

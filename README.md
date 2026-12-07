@@ -39,7 +39,7 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # typecheck (tsc -b) + build de producción
 npm run preview    # sirve el build
-npm test           # suite completa (204 pruebas)
+npm test           # suite completa (223 pruebas)
 npm run lint       # oxlint
 ```
 
@@ -152,15 +152,17 @@ congelan la interfaz.
 **Escena** (`ArenaScene.tsx`): `<Canvas shadows="soft" dpr={[1, 2]}>` con `ACESFilmicToneMapping`,
 exposición por capítulo, `fogExp2` a ras de suelo, luz direccional principal con `shadow-mapSize` 2048²,
 relleno `hemisphereLight` frío, contraluz y cuatro `PointLight` cálidas en las esquinas. Post-procesado
-con `EffectComposer`: `Bloom` contenido (`intensity={0.35}`, `luminanceThreshold={1.1}`) para que ningún
-emisivo genere halos cegadores, y `Vignette` cinematográfico (0.24 / 0.72).
+con `EffectComposer`: `Bloom` contenido (`intensity={0.3}`, `luminanceThreshold={1.15}`,
+`luminanceSmoothing={0.18}`) para que ningún emisivo genere halos cegadores, y `Vignette` cinematográfico
+(0.24 / 0.72).
 
-**Layout sin recortes**: la pantalla de batalla es un grid de `100dvh` con
-`grid-template-rows: auto minmax(0, 1fr)` y `overflow: hidden`; el cuerpo usa
-`minmax(0, 1fr) clamp(270px, 23vw, 360px)` y el panel derecho desplaza su contenido en lugar de
-recortarlo. Hay puntos de ruptura a 1024 px, 720 px y 700 px de alto: el HUD pasa a dos columnas con el
-objetivo a lo ancho, el panel se limita a 30-34 `dvh` y el tablero conserva su relación 1:1 dentro del
-alto disponible.
+**Layout sin recortes**: la pantalla de batalla está fijada al viewport con `100dvw` × `100dvh`,
+`overflow: hidden`, relleno con `env(safe-area-inset-*)` (listo para empaquetar en Android) y grid de
+`grid-template-rows: auto minmax(0, 1fr)`; el cuerpo usa `minmax(0, 1fr) clamp(270px, 23vw, 360px)` y el
+panel derecho desplaza su contenido en lugar de recortarlo. El encabezado acota el nombre del comandante
+con `overflow: hidden` y elipsis, así que **LEGIÓN DE CENIZA** nunca desborda. Hay puntos de ruptura a
+1024 px, 720 px y 700 px de alto: el HUD pasa a dos columnas con el objetivo a lo ancho, el panel se limita
+a 30-34 `dvh` y el tablero conserva su relación 1:1 dentro del alto disponible.
 
 **Tablero** (`Board3D.tsx`): 64 losas `RoundedBoxGeometry` con bisel, mármol envejecido con vetas doradas
 y obsidiana con runas grabadas. Las texturas se dibujan en `CanvasTexture` en tiempo de ejecución con un
@@ -191,12 +193,25 @@ Los anillos emisivos (`Torus`/`Ring`) desaparecieron de las bases y de los bácu
 aparece en incrustaciones rectangulares y en los ojos, y los emisivos bajaron a 1,25-1,6 para no
 reventar el tone mapping.
 
-**Modelos externos opcionales** (`engine3d/models/`): si sueltas `pawn.glb`, `rook.glb`, `knight.glb`,
-`bishop.glb`, `queen.glb` y `king.glb` en `public/models/`, un sondeo `HEAD` al arrancar la escena los
-detecta y sustituye la silueta procedural por el modelo real, escalado a la altura de su clase. Se cargan
-con `useGLTF` + `useAnimations`, se clonan con `SkeletonUtils`, proyectan sombras y exponen sus clips
-(`idle`, `walk`, `attack`, `hit`, `death`, con alias y coincidencia parcial) al director de combate. Si un
-archivo falta o falla, esa pieza conserva su versión esculpida sin romper el rig.
+**Modelos externos** (`engine3d/ModelPiece.tsx`): `pawn.glb`, `king.glb` y `bishop.glb` ya están publicados
+en `public/models/`; `rook.glb`, `knight.glb` y `queen.glb` siguen usando la silueta esculpida. Un sondeo al
+arrancar la escena valida la cabecera glTF de cada archivo (respuesta por rango) y sustituye la pieza
+correspondiente. Cada instancia se clona con `SkeletonUtils.clone`, así que las 32 piezas tienen esqueleto y
+mezclador independientes; `useAnimations` arranca `idle` en bucle **con un desfase inicial aleatorio** para
+que el ejército no respire al unísono, cambia a `walk` durante la marcha y dispara `attack`/`death` con
+`LoopOnce` + `clampWhenFinished = true` sincronizados con los actos del `CombatDirector`.
+
+| Ajuste | Valor |
+| --- | --- |
+| Altura normalizada | 1.35 unidades de tablero (escala por clase en el nodo raíz) |
+| Frente del rig | `+Z` verificado con los huesos `LeftToeBase`/`Toe_End` de los tres Mixamo |
+| Orientación | `pieceYaw()` gira cada facción 180° para mirar al centro del tablero |
+| Tinte Orden del Alba | `#fff6e2`, emisivo dorado 0.16, metalness 0.58 |
+| Tinte Legión de Ceniza | `#b3a2ae`, emisivo carmesí 0.22, metalness 0.50 |
+
+El tinte multiplica el color del material clonado y conserva sus texturas PBR. `ModelBoundary` captura
+cualquier error de carga y devuelve la pieza a su versión esculpida, y el `Suspense` interno muestra la
+escultura mientras llegan los bytes, de modo que la escena nunca se queda en blanco.
 
 **Emblemas tácticos**: con la tecla `E` o el botón del panel se dibuja sobre cada pieza un sprite con su
 glifo (♟♞♝♜♛♚) generado por `CanvasTexture`, útil en vista cenital.
@@ -326,7 +341,7 @@ lista de efectos según clase de atacante, jaque, mate o enroque. Si el navegado
 
 ```
 npm run build   # tsc -b estricto + build de Vite
-npm test        # 204 pruebas
+npm test        # 223 pruebas
 npx oxlint      # 0 errores, 0 avisos
 ```
 
@@ -370,15 +385,22 @@ npx oxlint      # 0 errores, 0 avisos
 - 12 pruebas de audio: motor sin `AudioContext`, construcción de nodos por efecto, reanudación en la
   primera interacción, acotado y notificación de volumen, silencio y liberación; más el mapa de
   eventos (piedra, captura por clase, jaque, mate, coronación, enroque y desenlace).
-- 4 pruebas del layout: anclaje a `100dvh`, grid `minmax(0, 1fr)`, panel con scroll propio, HUD en dos
-  columnas y puntos de ruptura.
+- 6 pruebas del layout: anclaje a `100dvw`/`100dvh` con `position: fixed` e insets seguros, grid
+  `minmax(0, 1fr)` en filas y columnas, panel con scroll propio, HUD en dos columnas, puntos de ruptura y
+  elipsis del nombre del comandante.
 - 15 pruebas de escena del diorama: además de las anteriores, muro frontal rebajado por debajo de las
   losas, ausencia de almenas frontales, cero aros `Torus`/`Ring` en las 32 piezas, seis alturas distintas
   y emblemas solo al activarlos.
 - 5 pruebas del duelo cuerpo a cuerpo: distancia de guardia, giro del defensor, caída sobre el tablero,
   clips `attack`/`hit`/`death` y chispas en el contacto.
-- 9 pruebas del cargador híbrido: rutas por clase, resolución de clips por alias, animaciones ausentes,
+- 9 pruebas del registro de modelos: rutas por clase, resolución de clips por alias, animaciones ausentes,
   sondeo con respuesta y con fallo, idempotencia, notificación y ausencia de sondeo en SSR.
+- 12 pruebas del cargador `.glb`: tinte que conserva la textura y no muta el original, materiales en
+  arreglo y sombras, normalización a 1.35 con la pieza asentada en `y = 0`, orientación de cada facción
+  hacia el centro, desfase aleatorio de `idle`, `attack`/`death` en `LoopOnce` con congelación final,
+  `walk`/`idle` en bucle, parada del mezclador y `ModelBoundary` con respaldo y sin red si falta el archivo.
+- 6 pruebas de los `.glb` publicados: contenedor glTF 2.0 válido, esqueleto con más de 20 huesos, mallas
+  con material, los cuatro clips y el respaldo esculpido para torre, caballo y dama.
 - 5 pruebas de escena de ambientación: paleta de luces por capítulo, interpolación de niebla y fondo,
   conmutación de clima con su número de instancias, ausencia de partículas y animación de la lluvia.
 
@@ -395,6 +417,11 @@ npx oxlint      # 0 errores, 0 avisos
   clásico con escenario y reloj.
 - **Fase 5 (hecha):** audio procedural con Web Audio API, control de volumen en el HUD, historial
   desplegable, moral del ejército y repetición de la última batalla.
-- **Reestructuración visual (hecha):** layout `dvh` sin recortes, muro frontal rebajado, Bloom contenido,
-  piezas esculpidas con siluetas legibles en cenital, cargador híbrido de `.glb` con animaciones y duelo
-  cuerpo a cuerpo con choque de armas y caída.
+- **Reestructuración visual (hecha):** layout `dvw`/`dvh` sin recortes, muro frontal rebajado, Bloom a
+  0.3/1.15, piezas esculpidas con siluetas legibles en cenital y duelo cuerpo a cuerpo con choque de armas
+  y caída.
+- **Modelos reales (hecha):** `ModelPiece.tsx` carga los `.glb` de `public/models/` con `SkeletonUtils`,
+  normaliza la altura, tiñe por facción, respeta la orientación hacia el centro y sincroniza
+  `idle`/`walk`/`attack`/`death` con el director de combate; torre, caballo y dama conservan la escultura.
+- **Pendiente sugerido:** empaquetado con Capacitor para Android y compresión de los `.glb`
+  (`gltf-transform`/Draco) para reducir los 18,5 MB actuales del ejército animado.

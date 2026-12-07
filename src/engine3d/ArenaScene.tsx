@@ -42,8 +42,8 @@ export function ArenaScene(): JSX.Element {
         <CameraRig />
         <EffectComposer multisampling={4}>
           <Bloom
-            intensity={0.35}
-            luminanceThreshold={1.1}
+            intensity={0.3}
+            luminanceThreshold={1.15}
             luminanceSmoothing={0.18}
             mipmapBlur
             kernelSize={KernelSize.LARGE}

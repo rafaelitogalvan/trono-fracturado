@@ -261,8 +261,10 @@ button:disabled {
 /* ---------- Batalla ---------- */
 
 .battle {
-  position: relative;
+  position: fixed;
+  inset: 0;
   z-index: 1;
+  width: 100dvw;
   height: 100dvh;
   min-height: 100dvh;
   max-height: 100dvh;
@@ -270,7 +272,8 @@ button:disabled {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  padding: 0.7rem clamp(0.7rem, 2vw, 1.4rem) max(0.7rem, env(safe-area-inset-bottom));
+  padding: calc(0.7rem + env(safe-area-inset-top)) clamp(0.7rem, 2vw, 1.4rem)
+    max(0.7rem, env(safe-area-inset-bottom));
   gap: 0.7rem;
 }
 
@@ -280,6 +283,8 @@ button:disabled {
   align-items: center;
   gap: 0.9rem;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 0.6rem 1rem;
   background: linear-gradient(180deg, rgba(22, 17, 27, 0.92), rgba(12, 9, 15, 0.86));
   border: 1px solid var(--frame);
@@ -298,8 +303,16 @@ button:disabled {
   text-align: right;
 }
 
+.hud-commander > div {
+  min-width: 0;
+}
+
 .hud-name {
   margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--font-display);
   font-size: 0.92rem;
   letter-spacing: 0.06em;

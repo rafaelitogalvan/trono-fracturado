@@ -14,8 +14,27 @@ describe('interfaz · layout sin recortes', () => {
   it('ancla la pantalla de batalla al viewport dinámico', () => {
     const battle = block('.battle');
     expect(battle).toContain('100dvh');
+    expect(battle).toContain('100dvw');
+    expect(battle).toContain('position: fixed');
+    expect(battle).toContain('inset: 0');
     expect(battle).toContain('overflow: hidden');
     expect(battle).toContain('grid-template-rows: auto minmax(0, 1fr)');
+    expect(battle).toContain('grid-template-columns: minmax(0, 1fr)');
+    expect(battle).toContain('env(safe-area-inset-top)');
+    expect(battle).toContain('env(safe-area-inset-bottom)');
+  });
+
+  it('recorta con elipsis el nombre del comandante en vez de desbordar', () => {
+    const hud = block('.hud');
+    expect(hud).toContain('max-width: 100%');
+    expect(hud).toContain('overflow: hidden');
+
+    const commander = block('.hud-commander > div');
+    expect(commander).toContain('min-width: 0');
+
+    const name = block('.hud-name');
+    expect(name).toContain('text-overflow: ellipsis');
+    expect(name).toContain('white-space: nowrap');
   });
 
   it('deja que el tablero y el panel se repartan el alto disponible', () => {
