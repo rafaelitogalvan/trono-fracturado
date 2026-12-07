@@ -3172,3 +3172,39 @@ button:disabled {
     height: 30px;
   }
 }
+
+.atlas-commander {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -118%);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px #000);
+}
+
+.avatar-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: .65rem;
+  margin: 1rem 0;
+}
+
+.avatar-selector {
+  width: min(46rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.avatar-option {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: .35rem;
+  text-align: center;
+}
+
+.avatar-option small {
+  font-size: .75rem;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+}

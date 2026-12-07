@@ -363,7 +363,7 @@ export const GEO = {
   pyramid: new THREE.ConeGeometry(0.5, 1, 4),
   pyramidTall: new THREE.ConeGeometry(0.5, 1, 4),
   markerQuad: new THREE.PlaneGeometry(0.92, 0.92),
-  markerRing: new THREE.RingGeometry(0.3, 0.38, 40),
+  markerRing: new THREE.RingGeometry(0.335, 0.365, 40),
   markerDot: new THREE.CircleGeometry(0.14, 24),
   markerPlate: new THREE.PlaneGeometry(0.86, 0.86),
 } as const;

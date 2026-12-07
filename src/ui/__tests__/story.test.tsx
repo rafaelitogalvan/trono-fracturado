@@ -76,7 +76,7 @@ describe('historia · mapa de campaña', () => {
   it('abre la tarjeta de misión del primer capítulo disponible', () => {
     const html = renderToString(createElement(CampaignMap, { onOpen: () => undefined, onBack: () => undefined }));
     expect(html).toContain('mission-card');
-    expect(html).toContain('Iniciar Capítulo');
+    expect(html).toContain('Marcha hacia la batalla');
     expect(html).toContain(CHARACTERS.vespera.name);
     expect(html).toContain('Mate');
     expect(html).toContain('ELO');
@@ -119,7 +119,7 @@ describe('historia · cinemática de diálogo', () => {
     expect(html).toContain('is-speaking');
     expect(html).toContain('is-idle');
     expect(html).toContain('Continuar');
-    expect(html).toContain('Saltar escena');
+    expect(html).toContain('Saltar cinemática');
     expect(html).toContain('src="/portraits/vespera.webp"');
     expect(html).toContain(`1 / ${CHAPTER_ONE.prologue.length}`);
     expect(html).toContain(CHARACTERS.alistair.name);

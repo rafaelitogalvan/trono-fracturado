@@ -260,7 +260,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
 
   undoMove: () => {
     const state = get();
-    if (state.isResolving || session.engine.plyCount === 0) return;
+    if (session.engine.plyCount === 0) return;
     session.engine.undo();
     if (session.engine.plyCount > 0 && session.engine.turn !== state.playerColor) {
       session.engine.undo();
@@ -490,7 +490,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       activeEvent: next ?? null,
       eventQueue: rest,
       isResolving: Boolean(next),
-      ...(next ? {} : { selected: null, legalTargets: [] }),
+      selected: null,
+      legalTargets: [],
     });
     if (!next) {
       void get().requestBotMove();

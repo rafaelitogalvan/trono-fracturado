@@ -263,7 +263,8 @@ export function getArenaMaterials(): ArenaMaterials {
     goldRing: new THREE.MeshBasicMaterial({
       color: new THREE.Color('#e4c078'),
       transparent: true,
-      opacity: 0.42,
+      toneMapped: false,
+      opacity: 0.28,
       depthWrite: false,
       side: THREE.DoubleSide,
       polygonOffset: true,
@@ -272,7 +273,8 @@ export function getArenaMaterials(): ArenaMaterials {
     arcaneRing: new THREE.MeshBasicMaterial({
       color: new THREE.Color('#7ea6d8'),
       transparent: true,
-      opacity: 0.34,
+      toneMapped: false,
+      opacity: 0.29,
       depthWrite: false,
       side: THREE.DoubleSide,
       polygonOffset: true,
@@ -281,7 +283,8 @@ export function getArenaMaterials(): ArenaMaterials {
     crimsonRing: new THREE.MeshBasicMaterial({
       color: new THREE.Color('#c0503c'),
       transparent: true,
-      opacity: 0.44,
+      toneMapped: false,
+      opacity: 0.36,
       depthWrite: false,
       side: THREE.DoubleSide,
       polygonOffset: true,
@@ -297,6 +300,7 @@ export function getArenaMaterials(): ArenaMaterials {
     lastMovePlate: new THREE.MeshBasicMaterial({
       color: '#d8b878',
       transparent: true,
+      toneMapped: false,
       opacity: 0.1,
       depthWrite: false,
       side: THREE.DoubleSide,

@@ -27,7 +27,8 @@ export function RunicIndicators(): JSX.Element {
 
   const indicators = useMemo(() => {
     const items: Indicator[] = [];
-    if (lastMove && !isResolving) {
+    if (isResolving) return items;
+    if (lastMove) {
       if (lastMove.from !== selected) items.push({ key: `last-${lastMove.from}`, square: lastMove.from, kind: 'last' });
       if (lastMove.to !== selected) items.push({ key: `last-${lastMove.to}`, square: lastMove.to, kind: 'last' });
     }

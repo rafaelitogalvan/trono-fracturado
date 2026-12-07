@@ -15,6 +15,7 @@ import { soundEngine } from '../audio/SoundEngine';
 export interface SettingsStore extends Preferences {
   setMusicVolume: (value: number) => void;
   setSfxVolume: (value: number) => void;
+  setNarrationVolume: (value: number) => void;
   toggleMuted: () => void;
   setUiScale: (value: number) => void;
   setGraphics: (preset: GraphicsPreset) => void;
@@ -44,6 +45,7 @@ function snapshot(state: SettingsStore): Preferences {
     version: PREFERENCES_VERSION,
     musicVolume: state.musicVolume,
     sfxVolume: state.sfxVolume,
+    narrationVolume: state.narrationVolume,
     muted: state.muted,
     uiScale: state.uiScale,
     graphics: state.graphics,
@@ -66,6 +68,11 @@ export const useSettingsStore = create<SettingsStore>()((set, get) => ({
     const sfxVolume = Math.min(1, Math.max(0, value));
     soundEngine.setVolume(sfxVolume);
     set({ sfxVolume });
+    persist(snapshot(get()));
+  },
+
+  setNarrationVolume: (value) => {
+    set({ narrationVolume: Math.min(1, Math.max(0, value)) });
     persist(snapshot(get()));
   },
 

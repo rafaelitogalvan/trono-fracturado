@@ -83,8 +83,35 @@ export function routePath(nodes: AtlasNode[] = ATLAS_NODES): string {
   if (nodes.length === 0) return '';
   const [first, ...rest] = nodes;
   let path = `M ${first.x} ${first.y}`;
+  let previous = first;
   for (const node of rest) {
-    path += ` Q ${(first.x + node.x) / 2 + 3} ${(first.y + node.y) / 2 - 4} ${node.x} ${node.y}`;
+    path += ` Q ${(previous.x + node.x) / 2 + 3} ${(previous.y + node.y) / 2 - 4} ${node.x} ${node.y}`;
+    previous = node;
   }
   return path;
+}
+
+export function routeBetween(fromId: string, toId: string): AtlasNode[] {
+  const from = ATLAS_NODES.findIndex((node) => node.chapterId === fromId);
+  const to = ATLAS_NODES.findIndex((node) => node.chapterId === toId);
+  if (from < 0 || to < 0) return [];
+  const nodes = ATLAS_NODES.slice(Math.min(from, to), Math.max(from, to) + 1);
+  return from > to ? nodes.reverse() : nodes;
+}
+
+export function sampleRoute(nodes: AtlasNode[]): { x: number; y: number }[] {
+  return nodes.flatMap((end, index) => {
+    if (index === 0) return [{ x: end.x, y: end.y }];
+    const start = nodes[index - 1];
+    const cx = (start.x + end.x) / 2 + 3;
+    const cy = (start.y + end.y) / 2 - 4;
+    return Array.from({ length: 12 }, (_, step) => {
+      const t = (step + 1) / 12;
+      const u = 1 - t;
+      return {
+        x: u * u * start.x + 2 * u * t * cx + t * t * end.x,
+        y: u * u * start.y + 2 * u * t * cy + t * t * end.y,
+      };
+    });
+  });
 }

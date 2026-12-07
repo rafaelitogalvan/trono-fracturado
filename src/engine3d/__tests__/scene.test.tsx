@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import ReactThreeTestRenderer from '@react-three/test-renderer';
@@ -247,6 +248,54 @@ describe('engine3d · combate conectado al store', () => {
     expect(ghostRegistry.getSnapshot()).toHaveLength(0);
     expect(cameraDirective.active).toBe(false);
     await renderer.unmount();
+  });
+
+  it.each([
+    { san: ['e4', 'd5', 'exd5'], abort: 'skip' },
+    { san: ['d4', 'e5', 'Nf3', 'exd4'], abort: 'undo' },
+  ] as const)('sincroniza tablero y fantasmas tras $abort en una captura central', async ({ san, abort }) => {
+    useGameStore.getState().newGame({ playerColor: 'w', difficulty: 'escudero' });
+    const chess = new Chess();
+    const renderer = await mountBoard();
+    try {
+      for (const [index, notation] of san.entries()) {
+        const move = chess.move(notation);
+        await ReactThreeTestRenderer.act(async () => {
+          expect(useGameStore.getState().attemptMove(move.from, move.to).status).toBe('applied');
+          useGameStore.setState({ playerColor: chess.turn() });
+          if (index < san.length - 1) useGameStore.getState().skipCinematics();
+        });
+      }
+
+      await ReactThreeTestRenderer.act(async () => advance(renderer, 6));
+      expect(ghostRegistry.getSnapshot()).toHaveLength(1);
+
+      await ReactThreeTestRenderer.act(async () => {
+        if (abort === 'skip') {
+          useGameStore.getState().skipCinematics();
+        } else {
+          chess.undo();
+          chess.undo();
+          useGameStore.getState().undoMove();
+        }
+        // Cleanup must not depend on another WebGL frame.
+        expect(ghostRegistry.getSnapshot()).toHaveLength(0);
+      });
+
+      const state = useGameStore.getState();
+      const pieces = renderer.scene.findAll((node) => named(node as never, 'piece-'));
+      const expected = chess.board().flat().filter((piece) => piece !== null)
+        .map((piece) => `piece-${piece.color}-${piece.type}-${piece.square}`).sort();
+      expect(pieces.map((node) => node.props.name).sort()).toEqual(expected);
+      expect(renderer.scene.find((node) => node.props.name === 'combat-ghosts').children).toHaveLength(0);
+      expect(state.activeEvent).toBeNull();
+      expect(state.isResolving).toBe(false);
+      expect(state.selected).toBeNull();
+      expect(state.legalTargets).toEqual([]);
+      expect(renderer.scene.findAll((node) => named(node as never, 'marker-'))).toHaveLength(0);
+    } finally {
+      await renderer.unmount();
+    }
   });
 
   it('restaura los rigs al desmontar la escena a mitad de combate', async () => {

@@ -165,6 +165,7 @@ export class CombatDirector {
   private running: RunningEvent | null = null;
   private effects: EffectsPool | null = null;
   private attached = false;
+  private unsubscribeGame: (() => void) | null = null;
   private readonly pieces = new Map<BoardSquare, PieceHandle>();
   private readonly ghostHandles = new Map<string, PieceHandle>();
   private readonly scratch = new THREE.Vector3();
@@ -185,15 +186,21 @@ export class CombatDirector {
     this.effects = effects;
     this.attached = true;
     directorState.attached = true;
+    this.unsubscribeGame?.();
+    this.unsubscribeGame = useGameStore.subscribe((state) => {
+      if (this.running && state.activeEvent?.id !== this.running.event.id) this.abort();
+    });
   }
 
   detach(): void {
-    const hadEvent = this.running !== null;
+    const hadEvent = useGameStore.getState().activeEvent !== null;
+    this.unsubscribeGame?.();
+    this.unsubscribeGame = null;
     this.abort();
     this.effects = null;
     this.attached = false;
     directorState.attached = false;
-    if (hadEvent) useGameStore.getState().completeActiveEvent();
+    if (hadEvent) useGameStore.getState().skipCinematics();
   }
 
   registerPiece(handle: PieceHandle): () => void {
@@ -253,8 +260,9 @@ export class CombatDirector {
   }
 
   private purge(): void {
-    ghostRegistry.clear();
+    for (const handle of this.ghostHandles.values()) handle.root.visible = false;
     this.ghostHandles.clear();
+    ghostRegistry.clear();
     this.effects?.reset();
     cameraDirective.clearShot();
   }
@@ -262,10 +270,6 @@ export class CombatDirector {
   private restore(run: RunningEvent): void {
     for (const handle of run.handles) this.resetHandle(handle);
     run.handles.length = 0;
-    for (const id of run.ghosts) {
-      ghostRegistry.remove(id);
-      this.ghostHandles.delete(id);
-    }
     run.ghosts.length = 0;
     cameraDirective.clearShot();
   }
@@ -308,7 +312,7 @@ export class CombatDirector {
         break;
       }
       case 'duel': {
-        const attacker = this.pieces.get(event.attackerTarget) ?? this.pieces.get(event.attacker.square);
+        const attacker = this.duelAttacker(event);
         if (attacker) this.touch(run, attacker);
         this.spawnGhost(run, event);
         this.frameDuel(run, event);
@@ -336,6 +340,11 @@ export class CombatDirector {
       default:
         break;
     }
+  }
+
+  private duelAttacker(event: DuelEvent): PieceHandle | undefined {
+    const attacker = this.pieces.get(event.attackerTarget);
+    return attacker?.color === event.attacker.color ? attacker : undefined;
   }
 
   private spawnGhost(run: RunningEvent, event: DuelEvent): void {
@@ -449,7 +458,7 @@ export class CombatDirector {
   }
 
   private animateDuel(run: RunningEvent, event: DuelEvent): void {
-    const attacker = this.pieces.get(event.attackerTarget) ?? this.pieces.get(event.attacker.square);
+    const attacker = this.duelAttacker(event);
     const ghost = this.ghostHandles.get(run.ghosts[0] ?? '');
     if (!attacker) return;
     this.touch(run, attacker);

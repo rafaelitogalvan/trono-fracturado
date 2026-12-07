@@ -7,6 +7,7 @@ import { formatClock } from '../campaign/tempo';
 import { BOT_PROFILES } from '../core/BotAI';
 import { useGameStore } from '../store/useGameStore';
 import { CHARACTERS } from '../campaign/characters';
+import { useCommander } from '../store/useAvatarStore';
 import { PortraitAvatar } from './PortraitAvatar';
 import { lastMoveLabel, resolveTurnIndicator } from './hudStatus';
 import { VolumeControl } from './VolumeControl';
@@ -34,7 +35,8 @@ export function GameHUD({ onPause, onTogglePanel, panelOpen }: GameHUDProps): JS
 
   const playerFaction = FACTIONS[playerColor === 'w' ? 'dawn' : 'ash'];
   const rivalFaction = FACTIONS[playerColor === 'w' ? 'ash' : 'dawn'];
-  const playerCommander = CHARACTERS[playerColor === 'w' ? 'alistair' : 'malakor'];
+  const avatar = useCommander();
+  const playerCommander = mode === 'campaign' ? avatar : CHARACTERS[playerColor === 'w' ? 'alistair' : 'malakor'];
   const rivalCommander = CHARACTERS[playerColor === 'w' ? 'vespera' : 'alistair'];
   const indicator = resolveTurnIndicator({ turn, status, isResolving, activeEvent, isThinking });
   const profile = BOT_PROFILES[difficulty];
@@ -48,9 +50,9 @@ export function GameHUD({ onPause, onTogglePanel, panelOpen }: GameHUDProps): JS
   return (
     <header className="hud">
       <div className={`hud-side ${actorIsPlayer ? 'is-active' : ''}`}>
-        <PortraitAvatar character={playerCommander} size={40} speaking={actorIsPlayer} />
+        <PortraitAvatar key={playerCommander.id} character={playerCommander} size={40} speaking={actorIsPlayer} />
         <div className="hud-side-text">
-          <p className="hud-name">{playerFaction.name}</p>
+          <p className="hud-name">{mode === 'campaign' ? playerCommander.name : playerFaction.name}</p>
           <p className="hud-role">
             Tú · {playerColor === 'w' ? 'Blancas' : 'Negras'}
             {showClock ? ` · ${formatClock(playerMs)}` : ''}

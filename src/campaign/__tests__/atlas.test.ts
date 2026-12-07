@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATLAS_NODES, NODE_STATE_LABEL, atlasNode, nodeState, routePath } from '../atlas';
+import { ATLAS_NODES, NODE_STATE_LABEL, atlasNode, nodeState, routeBetween, routePath, sampleRoute } from '../atlas';
 import { CHAPTERS } from '../chapters';
 
 describe('campaña · atlas del mapa', () => {
@@ -79,4 +79,17 @@ describe('campaña · atlas del mapa', () => {
       }
     }
   });
+});
+
+it('recorre los nodos del sendero en ambos sentidos', () => {
+  const ids = ATLAS_NODES.map((node) => node.chapterId);
+  const outbound = routeBetween(ids[0], ids[3]);
+  expect(outbound.map((node) => node.chapterId)).toEqual(ids.slice(0, 4));
+  const inbound = routeBetween(ids[3], ids[0]);
+  const reversed = sampleRoute(outbound).reverse();
+  sampleRoute(inbound).forEach((point, i) => {
+    expect(point.x).toBeCloseTo(reversed[i].x);
+    expect(point.y).toBeCloseTo(reversed[i].y);
+  });
+  expect(routeBetween(ids[0], 'inexistente')).toEqual([]);
 });

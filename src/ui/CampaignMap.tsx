@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { JSX } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { getAmbience } from '../campaign/ambience';
-import { ATLAS_NODES, NODE_STATE_LABEL, nodeState, routePath } from '../campaign/atlas';
+import { ATLAS_NODES, NODE_STATE_LABEL, nodeState, routeBetween, routePath, sampleRoute } from '../campaign/atlas';
 import type { TerrainKind } from '../campaign/atlas';
 import { CHAPTERS, getChapter } from '../campaign/chapters';
 import { CHARACTERS } from '../campaign/characters';
@@ -10,6 +10,8 @@ import { getCosmetic } from '../campaign/cosmetics';
 import { BOT_PROFILES } from '../core/BotAI';
 import { playInterfaceSound } from '../audio/useSoundBridge';
 import { useCampaignStore } from '../store/useCampaignStore';
+import { useCommander } from '../store/useAvatarStore';
+import { AvatarSelector } from './AvatarSelector';
 import { Crest } from './Crest';
 import { PortraitAvatar } from './PortraitAvatar';
 
@@ -173,7 +175,26 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
     return (pending ?? CHAPTERS[CHAPTERS.length - 1]).id;
   }, [isUnlocked, progress.completed]);
 
+  const commander = useCommander();
+  const reduceMotion = useReducedMotion();
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(defaultId);
+  const [positionId, setPositionId] = useState(defaultId);
+  const [destination, setDestination] = useState<string | null>(null);
+  const route = destination ? routeBetween(positionId, destination) : [];
+  const trail = sampleRoute(route);
+  const position = ATLAS_NODES.find((entry) => entry.chapterId === positionId) ?? ATLAS_NODES[0];
+
+  function chooseChapter(id: string): void {
+    if (destination) return;
+    playInterfaceSound();
+    if (!isUnlocked(id) || positionId === id || reduceMotion) {
+      setSelectedId(id);
+      if (isUnlocked(id)) setPositionId(id);
+      return;
+    }
+    setDestination(id);
+  }
   const chapter = getChapter(selectedId) ?? CHAPTERS[0];
   const node = ATLAS_NODES.find((entry) => entry.chapterId === chapter.id) ?? ATLAS_NODES[0];
   const rival = CHARACTERS[chapter.rival];
@@ -200,6 +221,7 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
           </p>
         </div>
         <div className="chapters-header-actions">
+          <button type="button" className="ghost-button" onClick={() => setAvatarOpen(true)}>Elegir comandante</button>
           {confirmReset ? (
             <>
               <button
@@ -227,6 +249,23 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
       <div className="campaign-map-layout">
         <section className="campaign-map" aria-label="Mapa de campaña">
           <MapArt />
+          <motion.div
+            className="atlas-commander"
+            initial={false}
+            animate={destination ? {
+              left: trail.map((point) => `${point.x}%`),
+              top: trail.map((point) => `${point.y}%`),
+            } : { left: `${position.x}%`, top: `${position.y}%` }}
+            transition={{ duration: destination ? Math.max(0.45, (route.length - 1) * 0.45) : 0, ease: 'linear' }}
+            onAnimationComplete={() => {
+              if (!destination) return;
+              setPositionId(destination);
+              setSelectedId(destination);
+              setDestination(null);
+            }}
+          >
+            <PortraitAvatar key={commander.id} character={commander} size={42} />
+          </motion.div>
           <p className="campaign-map-compass" aria-hidden="true">
             N
           </p>
@@ -244,10 +283,8 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
                 style={{ left: `${entryNode.x}%`, top: `${entryNode.y}%` }}
                 aria-pressed={selectedId === entry.id}
                 aria-label={`${entry.subtitle}: ${entry.title} · ${NODE_STATE_LABEL[state]}`}
-                onClick={() => {
-                  playInterfaceSound();
-                  setSelectedId(entry.id);
-                }}
+                disabled={destination !== null}
+                onClick={() => chooseChapter(entry.id)}
               >
                 <span className="map-node-seal">
                   <Crest faction={rivalEntry.faction} size={44} />
@@ -336,13 +373,13 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
           <button
             type="button"
             className="ghost-button is-primary mission-card-play"
-            disabled={!unlocked}
+            disabled={!unlocked || destination !== null}
             onClick={() => {
               playInterfaceSound();
               onOpen(chapter.id);
             }}
           >
-            {!unlocked ? 'Sellado' : completed ? 'Repetir capítulo' : 'Iniciar Capítulo'}
+            {!unlocked ? 'Sellado' : completed ? 'Repetir capítulo' : 'Marcha hacia la batalla'}
           </button>
         </motion.aside>
       </div>
@@ -390,6 +427,7 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
           ) : null}
         </div>
       </section>
+      {avatarOpen ? <AvatarSelector onClose={() => setAvatarOpen(false)} /> : null}
     </main>
   );
 }
