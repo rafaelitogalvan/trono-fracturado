@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { directorState } from '../animation/directorStatus';
 import { useGameStore } from '../store/useGameStore';
 import { cuesForGameOver, cuesForMove } from './cues';
 import { soundEngine } from './SoundEngine';
@@ -19,13 +20,13 @@ export function useSoundBridge(): void {
     window.addEventListener('keydown', unlock);
 
     const unsubscribe = useGameStore.subscribe((state, previous) => {
-      if (state.isResolving && !previous.isResolving) soundEngine.play('clash', 1.1);
       if (state.selected !== previous.selected) {
         if (state.selected) soundEngine.play('tap', 0.75);
-        return;
       }
-      if (state.lastMove !== previous.lastMove && state.lastMove) {
+      if (state.lastMove !== previous.lastMove && state.lastMove && state.history.length > previous.history.length) {
         for (const cue of cuesForMove(state.lastMove, state.playerColor)) {
+          if (directorState.attached && state.activeEvent?.kind === 'duel' &&
+              (cue.id === 'clash' || cue.id === 'arcane' || cue.id === 'siege')) continue;
           soundEngine.play(cue.id, cue.intensity);
         }
         return;
@@ -47,4 +48,13 @@ export function useSoundBridge(): void {
 
 export function playInterfaceSound(): void {
   soundEngine.play('ui', 0.8);
+}
+
+export function useSoundtrack(mode: 'menu' | 'battle' | null): void {
+  const { ready } = useAudioState();
+  useEffect(() => {
+    if (!mode || !ready) return;
+    soundEngine.startScore(mode);
+    return () => soundEngine.stopScore();
+  }, [mode, ready]);
 }

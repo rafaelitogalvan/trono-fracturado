@@ -23,19 +23,19 @@ export function ReviewPanel({ onClose }: ReviewPanelProps): JSX.Element {
       <div className="modal-panel review-panel">
         <p className="modal-eyebrow">Revisión de la crónica</p>
         <h2 className="modal-title">{frameLabel(frame)}</h2>
-        <ReviewBoard fen={frame.fen} playerColor={playerColor} />
+        <ReviewBoard fen={frame.fen} playerColor={playerColor} move={frame} />
         <div className="review-controls">
-          <button type="button" className="ghost-button" onClick={() => setIndex(0)} disabled={index === 0}>
+          <button type="button" aria-label="Primera posición" className="ghost-button" onClick={() => setIndex(0)} disabled={index === 0}>
             ⏮
           </button>
-          <button type="button" className="ghost-button" onClick={() => setIndex((value) => Math.max(0, value - 1))} disabled={index === 0}>
+          <button type="button" aria-label="Jugada anterior" className="ghost-button" onClick={() => setIndex((value) => Math.max(0, value - 1))} disabled={index === 0}>
             ◀
           </button>
           <span className="review-counter">
             {index + 1} / {frames.length}
           </span>
           <button
-            type="button"
+            type="button" aria-label="Jugada siguiente"
             className="ghost-button"
             onClick={() => setIndex((value) => Math.min(frames.length - 1, value + 1))}
             disabled={index >= frames.length - 1}
@@ -43,7 +43,7 @@ export function ReviewPanel({ onClose }: ReviewPanelProps): JSX.Element {
             ▶
           </button>
           <button
-            type="button"
+            type="button" aria-label="Última posición"
             className="ghost-button"
             onClick={() => setIndex(frames.length - 1)}
             disabled={index >= frames.length - 1}

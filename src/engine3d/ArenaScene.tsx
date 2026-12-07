@@ -56,8 +56,8 @@ export function ArenaScene(): JSX.Element {
           <EffectComposer multisampling={quality.bloom ? 4 : 0}>
             {quality.bloom ? (
               <Bloom
-                intensity={quality.bloomIntensity}
-                luminanceThreshold={1.15}
+                intensity={quality.bloomIntensity * 0.72}
+                luminanceThreshold={1.3}
                 luminanceSmoothing={0.18}
                 mipmapBlur
                 kernelSize={KernelSize.LARGE}

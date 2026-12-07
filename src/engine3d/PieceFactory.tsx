@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import * as THREE from 'three';
 import { combatDirector, createPieceHandle } from '../animation/CombatDirector';
-import { resolveMountSquare } from '../animation/mountResolver';
 import { PIECE_GLYPHS } from '../core/constants';
 import type { BoardPiece, PieceType } from '../core/types';
 import { useGameStore } from '../store/useGameStore';
@@ -483,10 +482,7 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
   const emblemsEnabled = useGameStore((state) => state.showEmblems);
   const isResolving = useGameStore((state) => state.isResolving);
   const showEmblems = emblemsEnabled && !ghostId && !isResolving;
-  const position = useMemo(
-    () => squareToWorld(ghostId ? piece.square : resolveMountSquare(piece.square)),
-    [piece.square, ghostId],
-  );
+  const position = squareToWorld(piece.square);
   const rotation = pieceYaw(piece.color);
   const scale = pieceScale(piece.type) * 0.82;
   const lift = selected ? 0.06 : 0;
@@ -501,7 +497,7 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
     setModelFailed(true);
   }, [piece.type]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     root.userData.playClip = (name: Parameters<ClipPlayback>[0]) => {

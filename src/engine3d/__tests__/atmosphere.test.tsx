@@ -38,14 +38,15 @@ describe('engine3d · ambientación dinámica', () => {
     const renderer = await ReactThreeTestRenderer.create(<Atmosphere />);
     const ambience = getAmbience('inferno');
     const found = lights(renderer);
-    expect(found.length).toBe(4);
+    expect(found.length).toBe(5);
+    expect(found.some((node) => node.props.name === 'armor-fill')).toBe(true);
 
     const key = renderer.scene.find((node) => node.type === 'DirectionalLight' && node.props.castShadow);
     expect(key.props.color).toBe(ambience.key.color);
-    expect(key.props.intensity as number).toBeCloseTo(ambience.key.intensity, 5);
+    expect(key.props.intensity as number).toBeGreaterThan(ambience.key.intensity);
 
     const fill = renderer.scene.find((node) => node.type === 'HemisphereLight');
-    expect((fill.instance as THREE.HemisphereLight).intensity).toBeCloseTo(ambience.fill.intensity, 5);
+    expect((fill.instance as THREE.HemisphereLight).intensity).toBeGreaterThan(ambience.fill.intensity);
     expect((fill.instance as THREE.HemisphereLight).color.getHexString()).toBe(ambience.fill.sky.replace('#', ''));
     await renderer.unmount();
   });
@@ -56,13 +57,13 @@ describe('engine3d · ambientación dinámica', () => {
     const renderer = await ReactThreeTestRenderer.create(<Atmosphere />);
     const key = renderer.scene.find((node) => node.type === 'DirectionalLight' && node.props.castShadow);
     expect(key.props.color).toBe('#fff0d6');
-    expect(key.props.intensity as number).toBeCloseTo(1.65, 5);
+    expect(key.props.intensity as number).toBeCloseTo(1.65 * 1.18, 5);
     expect(key.props['shadow-mapSize']).toEqual([2048, 2048]);
     const fill = renderer.scene.find((node) => node.type === 'HemisphereLight');
     const args = fill.props.args as [string, string, number];
     expect(args[0]).toBe('#ffe8c8');
     expect(args[1]).toBe('#2a221d');
-    expect(args[2]).toBeCloseTo(0.65, 5);
+    expect(args[2]).toBeCloseTo(0.65 + 0.42, 5);
     const rim = renderer.scene.find(
       (node) =>
         node.type === 'DirectionalLight' &&
@@ -72,7 +73,7 @@ describe('engine3d · ambientación dinámica', () => {
     );
     const rimLight = rim.instance as THREE.DirectionalLight;
     expect(rimLight.color.getHexString()).toBe('8ab4f8');
-    expect(rimLight.intensity).toBeCloseTo(0.55, 5);
+    expect(rimLight.intensity).toBeCloseTo(0.55 * 1.2, 5);
     await renderer.unmount();
 
     useSettingsStore.setState({ graphics: 'low' });

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { playInterfaceSound, useSoundBridge } from './audio/useSoundBridge';
+import { playInterfaceSound, useSoundBridge, useSoundtrack } from './audio/useSoundBridge';
 import { getChapter } from './campaign/chapters';
 import { FACTIONS } from './campaign/factions';
 import { evaluateMission, missionFromChapter } from './campaign/objectives';
@@ -50,6 +50,7 @@ export default function App(): JSX.Element {
   useCinematicClock();
   useClockTicker();
   useSoundBridge();
+  useSoundtrack(screen === 'menu' ? 'menu' : screen === 'battle' && !paused && !reviewing ? 'battle' : null);
   useAutosave();
 
   const cameraMode = useGameStore((state) => state.cameraMode);
