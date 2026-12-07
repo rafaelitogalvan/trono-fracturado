@@ -6,6 +6,7 @@ export const PORTRAIT_SOURCES: Partial<Record<CharacterId, string[]>> = {
   aldric: ['/portraits/aldric.jpg'],
   valeria: ['/portraits/valeria.jpg'],
   vespera: ['/portraits/vespera.webp', '/portraits/vespera.jpg'],
+  seraphine: ['/portraits/seraphine.jpg'],
   malakor: ['/portraits/malakor.webp', '/portraits/malakor.jpg'],
 };
 

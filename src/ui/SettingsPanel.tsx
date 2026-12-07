@@ -1,149 +1,129 @@
-import type { JSX } from 'react';
-import {
-  CINEMATIC_LABELS,
-  GRAPHICS_LABELS,
-  UI_SCALE_MAX,
-  UI_SCALE_MIN,
-} from '../settings/preferences';
-import type { CinematicIntensity, GraphicsPreset } from '../settings/preferences';
+import { useState } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { CINEMATIC_LABELS, GRAPHICS_LABELS, UI_SCALE_MAX, UI_SCALE_MIN } from '../settings/preferences';
+import { useGameStore } from '../store/useGameStore';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { BattlePanel } from './BattlePanel';
+import { GameIcon } from './GameIcon';
 
 interface SettingsPanelProps {
   onClose: () => void;
+  onLeaveBattle?: () => void;
 }
 
-const GRAPHICS_ORDER: GraphicsPreset[] = ['low', 'medium', 'high'];
-const CINEMATIC_ORDER: CinematicIntensity[] = ['full', 'brief', 'off'];
+type Section = 'sound' | 'display' | 'match' | 'log';
 
-export function SettingsPanel({ onClose }: SettingsPanelProps): JSX.Element {
-  const musicVolume = useSettingsStore((state) => state.musicVolume);
-  const sfxVolume = useSettingsStore((state) => state.sfxVolume);
-  const narrationVolume = useSettingsStore((state) => state.narrationVolume);
-  const setNarrationVolume = useSettingsStore((state) => state.setNarrationVolume);
-  const uiScale = useSettingsStore((state) => state.uiScale);
-  const graphics = useSettingsStore((state) => state.graphics);
-  const cinematic = useSettingsStore((state) => state.cinematic);
-  const setMusicVolume = useSettingsStore((state) => state.setMusicVolume);
-  const setSfxVolume = useSettingsStore((state) => state.setSfxVolume);
-  const setUiScale = useSettingsStore((state) => state.setUiScale);
-  const setGraphics = useSettingsStore((state) => state.setGraphics);
-  const setCinematic = useSettingsStore((state) => state.setCinematic);
-  const resetPreferences = useSettingsStore((state) => state.resetPreferences);
+function Choice<T extends string>({ label, value, choices, onChange }: {
+  label: string; value: T; choices: Record<T, string>; onChange: (value: T) => void;
+}): JSX.Element {
+  return (
+    <div className="option-row">
+      <span>{label}</span>
+      <div className="option-switch" role="group" aria-label={label}>
+        {(Object.keys(choices) as T[]).map((choice) => (
+          <button type="button" key={choice} aria-pressed={choice === value}
+            className={choice === value ? 'segment is-active' : 'segment'}
+            onClick={() => onChange(choice)}>{choices[choice]}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Slider({ id, label, value, min = 0, max = 100, step = 1, onChange }: {
+  id: string; label: string; value: number; min?: number; max?: number; step?: number;
+  onChange: (value: number) => void;
+}): JSX.Element {
+  return (
+    <label htmlFor={id} className="option-slider">
+      <span>{label}</span>
+      <input id={id} type="range" min={min} max={max} step={step} value={value}
+        onChange={(event) => onChange(Number(event.target.value))} />
+      <output htmlFor={id}>{value}%</output>
+    </label>
+  );
+}
+
+export function SettingsPanel({ onClose, onLeaveBattle }: SettingsPanelProps): JSX.Element {
+  const [section, setSection] = useState<Section>('display');
+  const [confirming, setConfirming] = useState<'restart' | 'resign' | null>(null);
+  const prefs = useSettingsStore();
+  const view = useGameStore((state) => state.boardView);
+  const setView = useGameStore((state) => state.setBoardView);
+  const camera = useGameStore((state) => state.cameraMode);
+  const setCamera = useGameStore((state) => state.setCameraMode);
+  const emblems = useGameStore((state) => state.showEmblems);
+  const toggleEmblems = useGameStore((state) => state.toggleEmblems);
+
+  const runMatchAction = (): void => {
+    if (confirming === 'restart') useGameStore.getState().rematch();
+    if (confirming === 'resign') useGameStore.getState().resign();
+    onClose();
+  };
+
+  const pages: { key: Section; label: string; content: ReactNode }[] = [
+    { key: 'display', label: 'Pantalla', content: <>
+      <Choice label="Tablero" value={view} choices={{ diorama: '3D', board2d: '2D' }} onChange={setView} />
+      <Choice label="Cámara" value={camera} choices={{ tactical: 'Táctica', topdown: 'Cenital', orbital: 'Libre' }} onChange={setCamera} />
+      <Choice label="Calidad gráfica" value={prefs.graphics} choices={GRAPHICS_LABELS} onChange={prefs.setGraphics} />
+      <Choice label="Cinemáticas" value={prefs.cinematic} choices={CINEMATIC_LABELS} onChange={prefs.setCinematic} />
+      <div className="option-row"><span>Emblemas de piezas</span>
+        <button className="option-toggle" type="button" role="switch" aria-label="Emblemas de piezas"
+          aria-checked={emblems} onClick={toggleEmblems}><span /></button>
+      </div>
+      <Slider id="ui-scale" label="Escala de interfaz" value={Math.round(prefs.uiScale * 100)}
+        min={Math.round(UI_SCALE_MIN * 100)} max={Math.round(UI_SCALE_MAX * 100)} step={5}
+        onChange={(value) => prefs.setUiScale(value / 100)} />
+    </> },
+    { key: 'sound', label: 'Sonido', content: <>
+      <Slider id="music-volume" label="Música" value={Math.round(prefs.musicVolume * 100)} onChange={(v) => prefs.setMusicVolume(v / 100)} />
+      <Slider id="sfx-volume" label="Efectos" value={Math.round(prefs.sfxVolume * 100)} onChange={(v) => prefs.setSfxVolume(v / 100)} />
+      <Slider id="narration-volume" label="Narración" value={Math.round(prefs.narrationVolume * 100)}
+        onChange={(v) => prefs.setNarrationVolume(v / 100)} />
+    </> },
+  ];
+
+  if (onLeaveBattle) pages.push(
+    { key: 'log', label: 'Crónica', content: <BattlePanel onCollapse={() => setSection('display')} /> },
+    { key: 'match', label: 'Partida', content: confirming ? (
+      <div className="option-confirm">
+        <p>{confirming === 'restart' ? '¿Reiniciar esta partida?' : '¿Rendirse en esta partida?'}</p>
+        <button type="button" onClick={() => setConfirming(null)}>Cancelar</button>
+        <button type="button" className="is-danger" onClick={runMatchAction}>Confirmar</button>
+      </div>
+    ) : (
+      <div className="option-match-actions">
+        <button type="button" onClick={() => setConfirming('restart')}><GameIcon name="repeat" /> Repetir batalla</button>
+        <button type="button" onClick={() => setConfirming('resign')}><GameIcon name="flag" /> Rendirse</button>
+        <button type="button" onClick={onLeaveBattle}><GameIcon name="exit" /> Guardar y volver al campamento</button>
+      </div>
+    ) },
+  );
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Ajustes">
-      <div className="modal-panel settings-panel game-settings">
-        <h2 className="modal-title">Ajustes</h2>
-
-        <section className="settings-block">
-          <label className="settings-field" htmlFor="music-volume">
-            <span>Música</span>
-            <input
-              id="music-volume"
-              type="range"
-              min={0}
-              max={100}
-              value={Math.round(musicVolume * 100)}
-              onChange={(event) => {
-                setMusicVolume(Number(event.target.value) / 100);
-              }}
-            />
-            <span className="settings-value">{Math.round(musicVolume * 100)}%</span>
-          </label>
-          <label className="settings-field" htmlFor="sfx-volume">
-            <span>Efectos</span>
-            <input
-              id="sfx-volume"
-              type="range"
-              min={0}
-              max={100}
-              value={Math.round(sfxVolume * 100)}
-              onChange={(event) => {
-                setSfxVolume(Number(event.target.value) / 100);
-              }}
-            />
-            <span className="settings-value">{Math.round(sfxVolume * 100)}%</span>
-          </label>
-          <label className="settings-field" htmlFor="narration-volume">
-            <span>Narración</span>
-            <input id="narration-volume" type="range" min={0} max={100}
-              value={Math.round(narrationVolume * 100)}
-              onChange={(event) => setNarrationVolume(Number(event.target.value) / 100)} />
-            <span className="settings-value">{Math.round(narrationVolume * 100)}%</span>
-          </label>
-        </section>
-
-        <section className="settings-block">
-          <p className="settings-label">Escala de interfaz</p>
-          <label className="settings-field" htmlFor="ui-scale">
-            <input
-              id="ui-scale"
-              type="range"
-              min={Math.round(UI_SCALE_MIN * 100)}
-              max={Math.round(UI_SCALE_MAX * 100)}
-              step={5}
-              value={Math.round(uiScale * 100)}
-              onChange={(event) => {
-                setUiScale(Number(event.target.value) / 100);
-              }}
-            />
-            <span className="settings-value">{Math.round(uiScale * 100)}%</span>
-          </label>
-        </section>
-
-        <section className="settings-block">
-          <p className="settings-label">Calidad gráfica</p>
-          <div className="segmented">
-            {GRAPHICS_ORDER.map((preset) => (
-              <button
-                type="button"
-                key={preset}
-                className={`segment ${preset === graphics ? 'is-active' : ''}`}
-                aria-pressed={preset === graphics}
-                onClick={() => {
-                  setGraphics(preset);
-                }}
-              >
-                {GRAPHICS_LABELS[preset]}
-              </button>
-            ))}
-          </div>
-          <p className="settings-hint">
-            Sombras, Bloom, brasas y post-procesado. En móvil arranca en Bajo para cuidar los FPS.
-          </p>
-        </section>
-
-        <section className="settings-block">
-          <p className="settings-label">Intensidad cinemática</p>
-          <div className="segmented">
-            {CINEMATIC_ORDER.map((intensity) => (
-              <button
-                type="button"
-                key={intensity}
-                className={`segment ${intensity === cinematic ? 'is-active' : ''}`}
-                aria-pressed={intensity === cinematic}
-                onClick={() => {
-                  setCinematic(intensity);
-                }}
-              >
-                {CINEMATIC_LABELS[intensity]}
-              </button>
-            ))}
-          </div>
-          <p className="settings-hint">
-            Completa para capturas decisivas, Breve para intercambios rápidos y Desactivada para jugar sin pausas.
-          </p>
-        </section>
-
-        <div className="panel-actions">
-          <button type="button" className="ghost-button" onClick={resetPreferences}>
-            Restaurar
+    <div className="modal-backdrop option-backdrop" role="dialog" aria-modal="true" aria-labelledby="options-title">
+      <section className="options-sheet">
+        <header className="options-header">
+          <h2 id="options-title">Ajustes</h2>
+          <button className="field-icon" type="button" title="Cerrar" aria-label="Cerrar ajustes" onClick={onClose}>
+            <GameIcon name="close" />
           </button>
-          <button type="button" className="ghost-button is-primary" onClick={onClose}>
-            Volver al campo
-          </button>
+        </header>
+        <nav className="options-nav" aria-label="Categorías de ajustes">
+          {pages.map(({ key, label }) => (
+            <button type="button" key={key} aria-pressed={section === key} onClick={() => {
+              setConfirming(null);
+              setSection(key);
+            }}>{label}</button>
+          ))}
+        </nav>
+        <div className="options-content">
+          {pages.map(({ key, label, content }) => <section key={key} aria-label={label} hidden={section !== key}>{content}</section>)}
         </div>
-      </div>
+        <footer className="options-footer">
+          <button type="button" onClick={prefs.resetPreferences}>Restaurar valores</button>
+        </footer>
+      </section>
     </div>
   );
 }

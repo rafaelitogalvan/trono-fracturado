@@ -29,6 +29,7 @@ export function Board2D(): JSX.Element {
   const selected = useGameStore((state) => state.selected);
   const legalTargets = useGameStore((state) => state.legalTargets);
   const lastMove = useGameStore((state) => state.lastMove);
+  const hint = useGameStore((state) => state.hintArrows);
   const turn = useGameStore((state) => state.turn);
   const inCheck = useGameStore((state) => state.status.inCheck);
   const playerColor = useGameStore((state) => state.playerColor);
@@ -66,6 +67,8 @@ export function Board2D(): JSX.Element {
             view.light ? 'square-light' : 'square-dark',
             isSelected ? 'is-selected' : '',
             isRecent ? 'is-last' : '',
+            hint?.from === view.square ? 'is-hint-origin' : '',
+            hint?.to === view.square ? 'is-hint-destination' : '',
             kingSquare === view.square ? 'is-check' : '',
             target ? (target.kind === 'capture' ? 'is-target-capture' : 'is-target') : '',
           ]

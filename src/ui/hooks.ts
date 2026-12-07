@@ -59,11 +59,11 @@ export function useTypewriter(text: string, speedMs = 18): TypewriterState {
   };
 }
 
-export function useClockTicker(): void {
+export function useClockTicker(suspended = false): void {
   const running = useGameStore((state) => state.clock.running);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || suspended) return;
     let last = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const timer = window.setInterval(() => {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -74,5 +74,5 @@ export function useClockTicker(): void {
     return () => {
       window.clearInterval(timer);
     };
-  }, [running]);
+  }, [running, suspended]);
 }

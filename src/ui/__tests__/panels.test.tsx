@@ -5,7 +5,7 @@ import type { GameStatus, MoveRecord } from '../../core/types';
 import { useGameStore } from '../../store/useGameStore';
 import { dockAction } from '../hudStatus';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import { BattleDock } from '../BattleDock';
+import { BattleControls } from '../BattleControls';
 import { BattleLoadingOverlay } from '../BattleLoadingOverlay';
 import { LastMovePill } from '../LastMovePill';
 import { PauseMenu } from '../PauseMenu';
@@ -94,35 +94,13 @@ describe('interfaz · rediseño de la pantalla de batalla', () => {
     expect(empty).toContain('last-move-san');
   });
 
-  it('expone la barra inferior con cámaras, vista 2D y pausa', () => {
+  it('muestra iconos de juego sin cambiar el modo del tablero', () => {
     resetBattle();
-    const html = renderToString(
-      createElement(BattleDock, {
-        view: 'diorama',
-        onToggleView: () => undefined,
-        onPause: () => undefined,
-        onLeave: () => undefined,
-      }),
-    );
-    expect(html).toContain('Táctica 45°');
-    expect(html).toContain('Cenital');
-    expect(html).toContain('Libre');
-    expect(html).toContain('Cambiar a tablero 2D');
-    expect(html).toContain('Pausa');
-    expect(html).toContain('Emblemas');
-    expect(html).toContain('battle-dock');
-    expect(html).not.toContain('Saltar cinemática');
-
-    const board2d = renderToString(
-      createElement(BattleDock, {
-        view: 'board2d',
-        onToggleView: () => undefined,
-        onPause: () => undefined,
-        onLeave: () => undefined,
-      }),
-    );
-    expect(board2d).toContain('Cambiar a diorama 3D');
-    expect(board2d).toContain('disabled');
+    const html = renderToString(createElement(BattleControls, { onSettings: () => undefined }));
+    expect(html).toContain('aria-label="Mostrar jugada sugerida"');
+    expect(html).toContain('aria-label="Deshacer jugada"');
+    expect(html).toContain('aria-label="Ajustes"');
+    expect(html).not.toContain('Cambiar a tablero 2D');
   });
 
   it('reserva el salto de cinemática para el combate y la pausa para el resto', () => {
@@ -158,8 +136,8 @@ describe('interfaz · rediseño de la pantalla de batalla', () => {
     expect(useSettingsStore.getState().graphics).toBe('high');
     expect(useSettingsStore.getState().cinematic).toBe('full');
     const html = renderToString(createElement(SettingsPanel, { onClose: () => undefined }));
-    expect(html).toContain('class="segment is-active" aria-pressed="true">Alto');
-    expect(html).toContain('class="segment is-active" aria-pressed="true">Completa');
+    expect(html).toContain('aria-pressed="true" class="segment is-active">Alto');
+    expect(html).toContain('aria-pressed="true" class="segment is-active">Completa');
     expect(html).toContain('40<!-- -->%');
     expect(html).toContain('70<!-- -->%');
   });

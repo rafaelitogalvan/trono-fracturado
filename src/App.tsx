@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import './ui/screens.css';
+import './ui/field.css';
 import type { JSX } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { playInterfaceSound, useSoundBridge, useSoundtrack } from './audio/useSoundBridge';
@@ -12,23 +13,18 @@ import { autosaveNow, useAutosave } from './game/useAutosave';
 import { useCampaignStore } from './store/useCampaignStore';
 import { useGameStore } from './store/useGameStore';
 import { useSettingsStore, applyUiScale, syncAudio } from './store/useSettingsStore';
-import { BattleDock } from './ui/BattleDock';
-import { BattlePanel } from './ui/BattlePanel';
 import { Board2D } from './ui/Board2D';
 import { CampaignMap } from './ui/CampaignMap';
 import { StoryCutscene } from './ui/StoryCutscene';
 import { ClassicSetup } from './ui/ClassicSetup';
 import { GameHUD } from './ui/GameHUD';
-import { LastMovePill } from './ui/LastMovePill';
 import { MainMenu } from './ui/MainMenu';
-import { PauseMenu } from './ui/PauseMenu';
 import { PromotionDialog } from './ui/PromotionDialog';
 import { ResultsModal } from './ui/ResultsModal';
 import { ReviewPanel } from './ui/ReviewPanel';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { ThemeSetter } from './ui/ThemeSetter';
 import { useCinematicClock, useClockTicker } from './ui/hooks';
-import { useMediaQuery } from './ui/useMediaQuery';
 
 type Screen = 'menu' | 'chapters' | 'classic' | 'prologue' | 'epilogue' | 'battle';
 type ViewMode = 'diorama' | 'board2d';
@@ -41,29 +37,23 @@ const ArenaScene = lazy(async () => {
 export default function App(): JSX.Element {
   const [screen, setScreen] = useState<Screen>('menu');
   const view: ViewMode = useGameStore((state) => state.boardView);
-  const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const narrow = useMediaQuery('(max-width: 1023px)');
-  const [panelOverride, setPanelOverride] = useState<boolean | null>(null);
-  const panelOpen = panelOverride ?? !narrow;
   const [saveLabel, setSaveLabel] = useState(() => describeSavedGame(loadGame()));
 
   useCinematicClock();
-  useClockTicker();
+  useClockTicker(settingsOpen || reviewing);
   useSoundBridge();
   useAutosave();
 
   const cameraMode = useGameStore((state) => state.cameraMode);
   const status = useGameStore((state) => state.status);
   const playerColor = useGameStore((state) => state.playerColor);
-  const isThinking = useGameStore((state) => state.isThinking);
-  const isResolving = useGameStore((state) => state.isResolving);
   const mode = useGameStore((state) => state.mode);
   let score: ScoreMode | null = null;
   if (screen === 'menu' || screen === 'chapters' || screen === 'classic') {
     score = screen === 'classic' ? 'menu' : screen;
-  } else if (screen === 'battle' && !paused && !reviewing && !status.isGameOver) {
+  } else if (screen === 'battle' && !settingsOpen && !reviewing && !status.isGameOver) {
     score = mode === 'campaign' ? 'battle' : 'classic';
   }
   useSoundtrack(score);
@@ -78,11 +68,7 @@ export default function App(): JSX.Element {
       if (event.repeat) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-      const key = event.key.toLowerCase();
-      if (screen === 'battle' && key === 'e') {
-        useGameStore.getState().toggleEmblems();
-      }
-      if (screen === 'battle' && event.key === 'Escape') {
+      if ((screen === 'battle' || settingsOpen) && event.key === 'Escape') {
         event.preventDefault();
         if (settingsOpen) {
           setSettingsOpen(false);
@@ -92,7 +78,7 @@ export default function App(): JSX.Element {
           setReviewing(false);
           return;
         }
-        setPaused((value) => !value);
+        if (!useGameStore.getState().status.isGameOver) setSettingsOpen(true);
       }
       if (event.key === 'F11') {
         event.preventDefault();
@@ -138,7 +124,6 @@ export default function App(): JSX.Element {
     });
     autosaveNow();
     setSaveLabel(describeSavedGame(loadGame()));
-    setPaused(false);
     setReviewing(false);
     setScreen('prologue');
   };
@@ -149,7 +134,6 @@ export default function App(): JSX.Element {
   };
 
   const leaveBattle = useCallback((): void => {
-    setPaused(false);
     setReviewing(false);
     autosaveNow();
     setSaveLabel(describeSavedGame(loadGame()));
@@ -163,7 +147,6 @@ export default function App(): JSX.Element {
   const continueBattle = useCallback((): void => {
     const save = loadGame();
     if (!save) return;
-    setPaused(false);
     setReviewing(false);
     useGameStore.getState().restoreGame(save);
     setScreen('battle');
@@ -252,8 +235,7 @@ export default function App(): JSX.Element {
               onStart={() => {
                 autosaveNow();
                 setSaveLabel(describeSavedGame(loadGame()));
-                setPaused(false);
-                setReviewing(false);
+                  setReviewing(false);
                 setScreen('battle');
               }}
               onBack={() => {
@@ -284,63 +266,18 @@ export default function App(): JSX.Element {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
           >
-            <GameHUD
-              onPause={() => {
-                setPaused(true);
-              }}
-              onTogglePanel={() => {
-                setPanelOverride(!panelOpen);
-              }}
-              panelOpen={panelOpen}
-            />
-
-            <div className={`battle-body ${panelOpen ? 'has-panel' : 'is-wide'}`}>
+            <GameHUD onSettings={() => setSettingsOpen(true)} />
+            <div className="battle-body is-wide field-body">
               <div className={`board-stage mode-${cameraMode} ${view === 'diorama' ? 'is-diorama' : ''}`}>
                 {view === 'diorama' ? (
-                  <Suspense fallback={<div className="arena-loading">Forjando el diorama…</div>}>
+                  <Suspense fallback={<div className="arena-loading">Cargando arena…</div>}>
                     <ArenaScene />
                   </Suspense>
-                ) : (
-                  <Board2D />
-                )}
-                <LastMovePill />
-                {isThinking || isResolving ? (
-                  <div className="stage-indicator">
-                    <span className="spinner" aria-hidden="true" />
-                    {isThinking ? 'El rival calcula…' : 'Captura en curso'}
-                  </div>
-                ) : null}
+                ) : <Board2D />}
               </div>
-              {panelOpen ? <BattlePanel onCollapse={() => setPanelOverride(false)} /> : null}
             </div>
 
-            <BattleDock
-              view={view}
-              onToggleView={() => {
-                useGameStore.getState().setBoardView(view === 'diorama' ? 'board2d' : 'diorama');
-              }}
-              onPause={() => {
-                setPaused(true);
-              }}
-              onLeave={leaveBattle}
-            />
-
             <PromotionDialog />
-
-            <AnimatePresence>
-              {paused && !status.isGameOver ? (
-                <PauseMenu
-                  key="pause"
-                  onResume={() => {
-                    setPaused(false);
-                  }}
-                  onSettings={() => {
-                    setSettingsOpen(true);
-                  }}
-                  onLeave={leaveBattle}
-                />
-              ) : null}
-            </AnimatePresence>
 
             <AnimatePresence>
               {status.isGameOver && !reviewing ? (
@@ -386,6 +323,10 @@ export default function App(): JSX.Element {
 
       {settingsOpen ? (
         <SettingsPanel
+          onLeaveBattle={screen === 'battle' && !status.isGameOver ? () => {
+            setSettingsOpen(false);
+            leaveBattle();
+          } : undefined}
           onClose={() => {
             setSettingsOpen(false);
           }}

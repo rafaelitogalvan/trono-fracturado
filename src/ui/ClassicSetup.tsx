@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { JSX } from 'react';
 import { motion } from 'framer-motion';
 import { playInterfaceSound } from '../audio/useSoundBridge';
-import { getAmbience } from '../campaign/ambience';
 import { FACTIONS } from '../campaign/factions';
 import { SCENARIO_LIST, getScenario } from '../campaign/scenarios';
 import type { ScenarioId } from '../campaign/scenarios';
@@ -12,6 +11,9 @@ import { BOT_LEVELS, BOT_PROFILES } from '../core/BotAI';
 import type { PieceColor } from '../core/types';
 import { useGameStore } from '../store/useGameStore';
 import { Crest } from './Crest';
+import { GameIcon } from './GameIcon';
+
+const ScenarioPreview = lazy(() => import('./ScenarioPreview'));
 
 interface ClassicSetupProps {
   onStart: () => void;
@@ -26,6 +28,14 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
   const setPlayerColor = useGameStore((state) => state.setPlayerColor);
   const [scenarioId, setScenarioId] = useState<ScenarioId>('pradera');
   const [timeControl, setTimeControl] = useState<TimeControlId>('unlimited');
+
+  const scenarioIndex = SCENARIO_LIST.findIndex((entry) => entry.id === scenarioId);
+  const selectedScenario = getScenario(scenarioId);
+  const slide = (step: number): void => {
+    playInterfaceSound();
+    const next = (scenarioIndex + step + SCENARIO_LIST.length) % SCENARIO_LIST.length;
+    setScenarioId(SCENARIO_LIST[next].id);
+  };
 
   const launcher = (): void => {
     const scenario = getScenario(scenarioId);
@@ -52,6 +62,26 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
           <h1 className="chapters-title">Batalla campal</h1>
         </div>
       </header>
+
+      <section className="scenario-carousel" aria-label="Selector de arena"
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            slide(event.key === 'ArrowLeft' ? -1 : 1);
+          }
+        }}>
+        <div className="scenario-preview">
+          <Suspense fallback={<p className="scene-preview-placeholder">Cargando vista previa…</p>}>
+            <ScenarioPreview ambience={selectedScenario.ambience} />
+          </Suspense>
+          <button type="button" className="field-icon scene-arrow is-prev" aria-label="Arena anterior" onClick={() => slide(-1)}><GameIcon name="left" /></button>
+          <button type="button" className="field-icon scene-arrow is-next" aria-label="Arena siguiente" onClick={() => slide(1)}><GameIcon name="right" /></button>
+        </div>
+        <div className="scenario-caption" aria-live="polite">
+          <div><h2>{selectedScenario.name}</h2><p>{selectedScenario.blurb}</p></div>
+          <span className="scenario-position">{scenarioIndex + 1} / {SCENARIO_LIST.length}</span>
+        </div>
+      </section>
 
       <section className="classic-block">
         <h2 className="panel-title">Estandarte</h2>
@@ -98,32 +128,6 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
                 <span className="difficulty-label">{profile.label}</span>
                 <span className="difficulty-rating">ELO {profile.rating}</span>
                 <span className="difficulty-copy">{profile.description}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="classic-block">
-        <h2 className="panel-title">Escenario</h2>
-        <div className="scenario-grid">
-          {SCENARIO_LIST.map((scenario) => {
-            const ambience = getAmbience(scenario.ambience);
-            const active = scenario.id === scenarioId;
-            return (
-              <button
-                type="button"
-                key={scenario.id}
-                aria-pressed={active}
-                className={`scenario-card ${active ? 'is-active' : ''}`}
-                data-ambience={ambience.id}
-                onClick={() => {
-                  setScenarioId(scenario.id);
-                }}
-              >
-                <span className="scenario-name">{scenario.name}</span>
-                <span className="scenario-copy">{scenario.blurb}</span>
-                <span className="scenario-tone">Luz: {ambience.label}</span>
               </button>
             );
           })}

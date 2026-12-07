@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import type { JSX } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
@@ -48,7 +48,7 @@ export function ArenaScene(): JSX.Element {
         <color attach="background" args={[ambience.background]} />
         <fogExp2 attach="fog" args={[ambience.fog.color, ambience.fog.density]} />
         <Atmosphere />
-        <ArenaTerrain ambience={ambience.id} />
+        <Suspense fallback={null}><ArenaTerrain ambience={ambience.id} /></Suspense>
         {preload.ready ? <Board3D /> : null}
         <AmbienceWeather quality={quality.particles} />
         <CameraRig />

@@ -32,10 +32,10 @@ describe('interfaz · render sin errores', () => {
 
   it('monta el HUD, el panel y el diálogo de coronación', () => {
     useGameStore.getState().newGame();
-    const hud = renderToString(createElement(GameHUD, { onPause: () => undefined, onTogglePanel: () => undefined, panelOpen: true }));
+    const hud = renderToString(createElement(GameHUD, { onSettings: () => undefined }));
     expect(hud).toContain('Turno de la Orden del Alba');
-    expect(hud).toContain('Sin jugadas');
-    expect(hud).toContain('hud-actions');
+    expect(hud).not.toContain('Sin jugadas');
+    expect(hud).toContain('field-controls');
     const panel = renderToString(createElement(BattlePanel, { onCollapse: () => undefined }));
     expect(panel).toContain('Crónica de la batalla');
     expect(panel).toContain('Moral del ejército');

@@ -46,6 +46,7 @@ interface EngineSnapshot {
   status: GameStatus;
   history: MoveRecord[];
   lastMove: MoveRecord | null;
+  hintArrows: { from: BoardSquare; to: BoardSquare } | null;
   tension: number;
 }
 
@@ -94,6 +95,9 @@ export interface GameStore {
   skipCinematics: () => void;
   dismissBanner: () => void;
   hint: () => BotSearchResult | null;
+  hintArrows: { from: BoardSquare; to: BoardSquare } | null;
+  hintPending: boolean;
+  requestHint: () => Promise<void>;
   loadFen: (fen: string) => void;
   setAmbience: (id: AmbienceId) => void;
   toggleEmblems: () => void;
@@ -162,12 +166,14 @@ function snapshotOf(engine: ChessEngine): EngineSnapshot {
     history: [...engine.history],
     battleLog: engine.history.filter((record) => record.isCapture),
     lastMove: engine.lastMove,
+    hintArrows: null,
     tension: engine.turnTension(),
   };
 }
 
 export const useGameStore = create<GameStore>()((set, get) => ({
   ...snapshotOf(session.engine),
+  hintPending: false,
   boardView: 'diorama',
   initialFen: session.engine.initialFen,
   selected: null,
@@ -517,6 +523,26 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     if (state.isResolving || state.isThinking || state.status.isGameOver) return null;
     const bot = new BotAI(state.difficulty);
     return bot.search(state.fen, { timeBudgetMs: 900, maxDepth: 3 });
+  },
+
+  requestHint: async () => {
+    const state = get();
+    if (state.hintPending || isBoardLocked(state) || state.turn !== state.playerColor) return;
+    if (state.hintArrows) {
+      set({ hintArrows: null });
+      return;
+    }
+    const generation = session.generation;
+    set({ hintPending: true });
+    try {
+      const bot = new BotAI(state.difficulty);
+      const result = await bot.searchAsync(state.fen, { timeBudgetMs: 700, maxDepth: 3 });
+      if (result && session.generation === generation && get().fen === state.fen && !isBoardLocked(get())) {
+        set({ hintArrows: { from: result.move.from, to: result.move.to } });
+      }
+    } finally {
+      set({ hintPending: false });
+    }
   },
 
   loadFen: (fen) => {

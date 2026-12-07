@@ -15,6 +15,7 @@ import { BoardCoordinates } from './Coordinates';
 import { CombatStage } from './CombatStage';
 import { applyCosmeticAccent, getArenaMaterials, tileMaterialFor } from './materials';
 import { Piece3D } from './PieceFactory';
+import { HintArrow } from './HintArrow';
 import { RunicIndicators } from './RunicIndicators';
 import { Sparks } from './Sparks';
 
@@ -260,6 +261,7 @@ export function Board3D(): JSX.Element {
         );
       })}
       <RunicIndicators />
+      <HintArrow />
       <BoardCoordinates />
       {board.map((piece) => (
         <Piece3D

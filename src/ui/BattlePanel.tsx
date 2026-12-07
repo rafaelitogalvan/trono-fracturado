@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { motion } from 'framer-motion';
-import { playInterfaceSound } from '../audio/useSoundBridge';
 import { getChapter } from '../campaign/chapters';
 import { BOT_LEVELS, BOT_PROFILES } from '../core/BotAI';
 import type { BotLevel } from '../core/BotAI';
-import { PIECE_GLYPHS, PIECE_NAMES_ES } from '../core/constants';
+import { PIECE_GLYPHS } from '../core/constants';
 import type { MoveRecord } from '../core/types';
 import { useGameStore } from '../store/useGameStore';
 
@@ -33,16 +32,11 @@ interface BattlePanelProps {
 export function BattlePanel({ onCollapse }: BattlePanelProps): JSX.Element {
   const history = useGameStore((state) => state.history);
   const difficulty = useGameStore((state) => state.difficulty);
-  const isThinking = useGameStore((state) => state.isThinking);
-  const isResolving = useGameStore((state) => state.isResolving);
   const mode = useGameStore((state) => state.mode);
   const mission = useGameStore((state) => state.mission);
   const status = useGameStore((state) => state.status);
   const battleLog = useGameStore((state) => state.battleLog);
   const setDifficulty = useGameStore((state) => state.setDifficulty);
-  const undoMove = useGameStore((state) => state.undoMove);
-  const hint = useGameStore((state) => state.hint);
-  const [advice, setAdvice] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(true);
 
   const rows = groupMoves(history);
@@ -105,6 +99,7 @@ export function BattlePanel({ onCollapse }: BattlePanelProps): JSX.Element {
                 <button
                   type="button"
                   key={level}
+                  aria-pressed={level === difficulty}
                   className={`difficulty-card ${level === difficulty ? 'is-active' : ''}`}
                   onClick={() => {
                     setDifficulty(level);
@@ -146,42 +141,6 @@ export function BattlePanel({ onCollapse }: BattlePanelProps): JSX.Element {
         ) : null}
       </section>
 
-      <section className="panel-block">
-        {advice ? (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="panel-hint is-advice">
-            {advice}
-          </motion.p>
-        ) : null}
-        <div className="panel-actions">
-          <button type="button" className="ghost-button" onClick={() => undoMove()}>
-            Revertir
-          </button>
-          <button
-            type="button"
-            className="ghost-button"
-            disabled={isThinking || isResolving}
-            onClick={() => {
-              const result = hint();
-              setAdvice(result ? `El consejo sugiere ${result.san} (${(result.score / 100).toFixed(2)})` : null);
-            }}
-          >
-            Consejo
-          </button>
-          <button
-            type="button"
-            className="ghost-button is-primary"
-            onClick={() => {
-              playInterfaceSound();
-              onCollapse();
-            }}
-          >
-            Más tablero
-          </button>
-        </div>
-        <p className="panel-hint panel-footnote">
-          {PIECE_NAMES_ES.p} a {PIECE_NAMES_ES.k}: las seis clases desfilan sobre pedestales de su facción.
-        </p>
-      </section>
     </aside>
   );
 }
