@@ -58,9 +58,9 @@ describe('interfaz · render sin errores', () => {
 
   it('monta la configuración de batalla campal con escenarios y reloj', () => {
     const html = renderToString(createElement(ClassicSetup, { onStart: () => undefined, onBack: () => undefined }));
-    expect(html).toContain('Patio del Castillo');
-    expect(html).toContain('Puente de Obsidiana');
-    expect(html).toContain('Catedral en Ruinas');
+    expect(html).toContain('Pradera del Alba');
+    expect(html).toContain('aria-label="Arena anterior"');
+    expect(html).toContain('aria-label="Arena siguiente"');
     expect(html).toContain('Blitz');
     expect(html).toContain('Sin límite');
   });

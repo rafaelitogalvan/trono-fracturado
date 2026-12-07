@@ -15,7 +15,7 @@ const ROCKS = [at('rock', -6, -5.7, .7, -.2), at('rock', 6.1, 4.7, .65, .9)];
 const PROPS: Record<AmbienceId, Prop[]> = {
   meadow: [
     at('oak', -6, -5, 3.1), at('oak', 7, -7.5, 3.6, 1.3), at('oak', -9, 5.6, 3, .8),
-    at('grass-patch', -5.7, 3.3, .28), at('grass-patch', 4.9, -5.1, .22, 1),
+    at('grass-patch', -5.7, 3.3, .09), at('grass-patch', 4.9, -5.1, .08, 1),
     at('fence', -3.8, -6, .82), at('fence', 0, -6, .82), at('fence', 3.8, -6, .82),
     at('well', 6.15, 2.9, 1.35, -.6),
   ],
@@ -100,7 +100,7 @@ export function ArenaTerrain({ ambience }: { ambience: AmbienceId }): JSX.Elemen
         <Surface asset="sand.glb" position={[.1, -.61, 0]} scale={[9.5, .74, 12]} />
         <Surface asset="water.gltf" position={[16, -.48, -.5]} scale={[11, .44, 16]} />
       </> : null}
-      {ambience === 'obsidian' ? <Surface asset="water.gltf" position={[15, -.81, -.4]} scale={[11, .44, 16]} /> : null}
+      {ambience === 'obsidian' ? <Surface asset="water.gltf" position={[15, -.5, -.4]} scale={[11, .44, 16]} /> : null}
       {PROPS[ambience].map((prop) => <SceneryProp key={prop.model + prop.at.join(':')} prop={prop} />)}
     </group>
   );
