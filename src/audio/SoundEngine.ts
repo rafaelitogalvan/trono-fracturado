@@ -102,6 +102,7 @@ export class SoundEngine {
   private volume = this.stored.volume;
   private muted = this.stored.muted;
   private musicLevel = 0.4;
+  private musicDucked = false;
   private musicBus: GainNode | null = null;
   private scoreBus: GainNode | null = null;
   private scoreTimer: ReturnType<typeof setInterval> | null = null;
@@ -544,7 +545,14 @@ export class SoundEngine {
   private applyMusicGain(): void {
     const bus = this.musicBus;
     if (!bus || !this.ctx) return;
-    bus.gain.setTargetAtTime(this.muted ? 0 : this.musicLevel * 0.85, this.ctx.currentTime, 0.25);
+    const duck = this.musicDucked ? 0.22 : 1;
+    bus.gain.setTargetAtTime(this.muted ? 0 : this.musicLevel * 0.85 * duck, this.ctx.currentTime, 0.25);
+  }
+
+  duckMusic(active: boolean): void {
+    if (this.musicDucked === active) return;
+    this.musicDucked = active;
+    this.applyMusicGain();
   }
 
   toggleMute(): boolean {

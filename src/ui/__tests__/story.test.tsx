@@ -102,10 +102,11 @@ describe('historia · mapa de campaña', () => {
     const html = renderToString(
       createElement(CampaignMap, { onOpen: () => undefined, onBack: () => undefined }),
     ).replace(/<!-- -->/g, '');
-    expect(html).toContain('0 de 5 capítulos escritos');
-    expect(html).toContain('1 disponibles');
-    expect((html.match(/map-node-state is-available/g) ?? []).length).toBe(1);
-    expect((html.match(/map-node-state is-sealed/g) ?? []).length).toBe(4);
+    expect(html).toContain('Crónicas del Trono');
+    expect(html).toContain('0/5');
+    expect(html).toContain('1 abiertos');
+    expect((html.match(/map-node is-available/g) ?? []).length).toBe(1);
+    expect((html.match(/map-node is-sealed/g) ?? []).length).toBe(4);
     expect(html).toContain('map-node-army');
     expect(html).toContain('map-node-lock');
     expect(html).not.toContain('map-node-banner');

@@ -5,7 +5,7 @@ import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { cameraDirective } from '../animation/cameraDirective';
 import { useGameStore } from '../store/useGameStore';
-import { CAMERA_PRESETS } from './cameraPresets';
+import { CAMERA_PRESETS, framingScale } from './cameraPresets';
 
 interface OrbitLike {
   enabled: boolean;
@@ -55,8 +55,14 @@ export function CameraRig(): JSX.Element {
 
     const preset = CAMERA_PRESETS[cameraMode];
     const damping = 1 - Math.exp(-4.2 * step);
-    scratchPosition.set(preset.position[0], preset.position[1], preset.position[2]);
+    const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.6;
+    const scale = framingScale(preset, aspect);
     scratchTarget.set(preset.target[0], preset.target[1], preset.target[2]);
+    scratchPosition
+      .set(preset.position[0], preset.position[1], preset.position[2])
+      .sub(scratchTarget)
+      .multiplyScalar(scale)
+      .add(scratchTarget);
     base.current.lerp(scratchPosition, damping);
     target.current.lerp(scratchTarget, damping);
     applyFov(camera, preset.fov, damping);

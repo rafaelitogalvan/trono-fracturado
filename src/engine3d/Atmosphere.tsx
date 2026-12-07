@@ -3,9 +3,8 @@ import type { JSX } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getAmbience } from '../campaign/ambience';
-import { qualityFor } from '../settings/preferences';
+import { useGraphicsQuality } from '../settings/useGraphicsQuality';
 import { useGameStore } from '../store/useGameStore';
-import { useSettingsStore } from '../store/useSettingsStore';
 
 const DAMPING = 2.6;
 const ARMOR_FILL = 0.78;
@@ -13,7 +12,7 @@ const ARMOR_FILL = 0.78;
 export function Atmosphere(): JSX.Element {
   const ambienceId = useGameStore((state) => state.ambience);
   const ambience = getAmbience(ambienceId);
-  const quality = qualityFor(useSettingsStore((state) => state.graphics));
+  const quality = useGraphicsQuality();
   const keyRef = useRef<THREE.DirectionalLight>(null);
   const rimRef = useRef<THREE.DirectionalLight>(null);
   const glowRef = useRef<THREE.DirectionalLight>(null);

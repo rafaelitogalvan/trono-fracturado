@@ -91,8 +91,8 @@ export function StoryCutscene({
   const narrationVolume = useSettingsStore((state) => state.narrationVolume);
   const muted = useSettingsStore((state) => state.muted);
   const typed = useTypewriter(commanderText(current.text, commander.name), 29);
-  const clip = dialogueRecording(chapter.id, mode, index, commander.id);
-  const source = clip ? `${clip.url}#t=${clip.start},${clip.end}` : undefined;
+  const clip = dialogueRecording(chapter.id, mode, index, commander.id, current.text);
+  const source = clip.url;
   const narration = useRef<HTMLAudioElement | null>(null);
   const left = CHARACTERS[chapter.rival];
   const right = speaker.id !== left.id ? speaker : commander;
@@ -104,6 +104,12 @@ export function StoryCutscene({
   useEffect(() => {
     soundEngine.play('page', 0.5);
   }, [index, mode]);
+
+  useEffect(() => {
+    return () => {
+      soundEngine.duckMusic(false);
+    };
+  }, []);
 
   useEffect(() => {
     if (!source) return;
@@ -121,8 +127,16 @@ export function StoryCutscene({
     const audio = narration.current;
     if (!audio) return;
     audio.volume = muted ? 0 : narrationVolume;
-    if (audio.volume > 0) void audio.play().catch(() => undefined);
-    else audio.pause();
+    if (audio.volume > 0) {
+      soundEngine.duckMusic(true);
+      void audio.play().catch(() => undefined);
+    } else {
+      audio.pause();
+      soundEngine.duckMusic(false);
+    }
+    return () => {
+      soundEngine.duckMusic(false);
+    };
   }, [muted, narrationVolume, source]);
 
   const advance = (): void => {

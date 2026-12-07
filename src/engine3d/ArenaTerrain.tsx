@@ -4,9 +4,8 @@ import { Environment, useGLTF, useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AmbienceId } from '../campaign/ambience';
+import { useGraphicsQuality } from '../settings/useGraphicsQuality';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { qualityFor } from '../settings/preferences';
-import type { GraphicsQuality } from '../settings/preferences';
 import { grassTuftCount } from './terrainProfile';
 import {
   TERRAIN_FLAT_RADIUS,
@@ -30,49 +29,18 @@ const at = (model: string, x: number, z: number, height: number, yaw = 0, y = -0
 const ROCKS = [at('rock', -6, -5.7, 0.7, -0.2), at('rock', 6.1, 4.7, 0.65, 0.9)];
 
 const PROPS: Record<AmbienceId, Prop[]> = {
-  meadow: [
-    at('oak', -6, -5, 3.1), at('oak', 7, -7.5, 3.6, 1.3), at('oak', -9, 5.6, 3, 0.8),
-    at('grass-patch', -5.7, 3.3, 0.09), at('grass-patch', 4.9, -5.1, 0.08, 1),
-    at('fence', -3.8, -6, 0.82), at('fence', 0, -6, 0.82), at('fence', 3.8, -6, 0.82),
-    at('well', 6.15, 2.9, 1.35, -0.6),
-  ],
-  harvest: [
-    at('mill', -7.5, -6.7, 5.4, 0.2), at('inn', 6.4, -7.3, 3.2, -0.35),
-    at('hay', -5.1, 2.4, 0.62), at('hay', -5.9, 3.4, 0.83, 0.4),
-    at('hay', 5.4, -1.4, 0.68, 0.6), at('hay', 5.3, 3.6, 0.66),
-    at('fence', -5.7, -1, 0.76, Math.PI / 2), at('fence', 5.6, 1.7, 0.76, Math.PI / 2),
-  ],
+  meadow: [at('rock', -8.2, 3.4, 0.8, 0.6), ...ROCKS],
+  harvest: [at('rock', -7.4, 2.6, 0.9, 0.3), ...ROCKS],
   coast: [
-    at('dock', 6.3, -4, 0.9, Math.PI / 2, -0.8),
-    { ...at('ship', 9.3, -6.8, 3.7, -0.4, -0.75), motion: 'bob' },
-    { ...at('rowboat', 7.3, 4, 0.7, 0.65, -0.83), motion: 'bob' },
-    at('shore', 4.7, 5.2, 0.76, -0.5), at('shore', -6, -4.7, 0.85),
-    { ...at('palm', -6.3, -5.5, 3.2, -0.4), motion: 'sway' },
-    { ...at('palm', -8.6, 4.9, 2.9, 1.1), motion: 'sway' },
+    at('rock', 7.4, 5.1, 1.1, 0.5),
+    at('rock', -6.6, -4.2, 0.95, -0.4),
+    at('rock', 5.2, -6.4, 0.7, 1.2),
   ],
-  dawn: [
-    at('fort', -6.8, -6.3, 4.1), at('inn', 6.6, -7, 3.4, -0.4), at('well', 5.8, 4.8, 1.2),
-    ...ROCKS,
-  ],
-  obsidian: [
-    at('fort', 6.4, -6.1, 3.9),
-    { ...at('pine', -6.3, -8, 3.7), motion: 'sway' },
-    at('rock', -6, -4.6, 1.7), at('rock', 6, 4.4, 1.1, 0.75), at('rock', -0.3, -6.5, 1.1, Math.PI / 2, -1),
-  ],
-  storm: [
-    { ...at('pine', -6, -5.7, 4), motion: 'sway' },
-    { ...at('pine', 7.8, -7.3, 4.5, 1.1), motion: 'sway' },
-    { ...at('pine', -7, 4.5, 3.6), motion: 'sway' },
-    at('rock', 6, 4, 1.5), at('rock', -6.4, -3.3, 1.9, -0.6),
-  ],
-  ruins: [
-    at('fort', -6.7, -6, 2.8, -0.6), at('fort', 6.4, -6.6, 2.2, 0.7),
-    at('well', -6, 4.6, 0.9), at('rock', 6.3, 4.1, 1.05, -0.3),
-  ],
-  inferno: [
-    at('fort', 0, -8.3, 5.7), at('fort', -7, -6.4, 4.7, -0.6),
-    at('fort', 7, -6.7, 4.7, 0.6), at('rock', -5.7, 4.6, 0.85), at('rock', 6.2, 4.8, 0.65),
-  ],
+  dawn: [at('rock', -7.1, 4.9, 1.05, 0.2), ...ROCKS],
+  obsidian: [at('rock', -6, -4.6, 1.7), at('rock', 6, 4.4, 1.1, 0.75), at('rock', -0.3, -6.5, 1.1, 1.5)],
+  storm: [at('rock', 6, 4, 1.5), at('rock', -6.4, -3.3, 1.9, -0.6), at('rock', 7.6, -6.2, 1.2, 0.9)],
+  ruins: [at('rock', -6.7, -5.8, 1.6, -0.6), at('rock', 6.4, -6.1, 1.35, 0.7), at('rock', -6, 4.6, 0.9)],
+  inferno: [at('rock', -5.7, 4.6, 0.85), at('rock', 6.2, 4.8, 0.65), at('rock', 0.4, -6.9, 1.3, 0.4)],
 };
 
 type GroundKey = 'grass' | 'sand' | 'mud' | 'brick';
@@ -413,7 +381,7 @@ function Surface({ asset, position, scale, tint }: { asset: string; position: Po
 
 export function ArenaTerrain({ ambience }: { ambience: AmbienceId }): JSX.Element {
   const preset = useSettingsStore((state) => state.graphics);
-  const quality: GraphicsQuality = qualityFor(preset);
+  const quality = useGraphicsQuality();
   const wind = WIND_FOR[ambience];
   const kind = GROUND_FOR[ambience];
   const coast = ambience === 'coast';

@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
@@ -6,9 +6,8 @@ import { BlendFunction, KernelSize } from 'postprocessing';
 import * as THREE from 'three';
 import { getAmbience } from '../campaign/ambience';
 import { isOpenTerrain } from '../campaign/ambience';
-import { qualityFor } from '../settings/preferences';
+import { useGraphicsQuality } from '../settings/useGraphicsQuality';
 import { useGameStore } from '../store/useGameStore';
-import { useSettingsStore } from '../store/useSettingsStore';
 import { BattleLoadingOverlay } from '../ui/BattleLoadingOverlay';
 import { Atmosphere } from './Atmosphere';
 import { Board3D } from './Board3D';
@@ -18,14 +17,17 @@ import { CAMERA_PRESETS } from './cameraPresets';
 import { AmbienceWeather } from './Weather';
 import { preloadBattleModels } from './models/modelPreload';
 import { useModelPreloadState } from './models/useModelAvailability';
+import { WebGLContextGuard } from './WebGLContextGuard';
 
 export function ArenaScene(): JSX.Element {
   const cameraMode = useGameStore((state) => state.cameraMode);
   const ambience = getAmbience(useGameStore((state) => state.ambience));
   const outdoors = isOpenTerrain(ambience.id);
   const preset = CAMERA_PRESETS[cameraMode];
-  const quality = qualityFor(useSettingsStore((state) => state.graphics));
+  const quality = useGraphicsQuality();
   const preload = useModelPreloadState();
+  const [contextLost, setContextLost] = useState(false);
+  const handleContext = useCallback((lost: boolean) => setContextLost(lost), []);
 
   useEffect(() => {
     void preloadBattleModels();
@@ -33,6 +35,14 @@ export function ArenaScene(): JSX.Element {
 
   return (
     <div className="arena-canvas">
+      {contextLost ? (
+        <div className="webgl-lost" role="alert">
+          <p>La GPU del dispositivo liberó el contexto 3D.</p>
+          <button type="button" onClick={() => window.location.reload()}>
+            Recargar escena
+          </button>
+        </div>
+      ) : null}
       <Canvas
         shadows={quality.shadows ? 'soft' : false}
         dpr={quality.dpr}
@@ -50,6 +60,7 @@ export function ArenaScene(): JSX.Element {
         <Atmosphere />
         <Suspense fallback={null}><ArenaTerrain ambience={ambience.id} /></Suspense>
         {preload.ready ? <Board3D /> : null}
+        <WebGLContextGuard onChange={handleContext} />
         <AmbienceWeather quality={quality.particles} />
         <CameraRig />
         {quality.bloom || (quality.vignette && !outdoors) ? (

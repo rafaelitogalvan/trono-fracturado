@@ -89,9 +89,16 @@ export function defaultPreferences(mobile = false): Preferences {
 export function isMobileViewport(): boolean {
   if (typeof window === 'undefined') return false;
   if (typeof window.matchMedia !== 'function') return false;
-  const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const narrow = window.matchMedia('(max-width: 820px)').matches;
-  return coarse || narrow;
+  try {
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    const narrow = window.matchMedia('(max-width: 960px)').matches;
+    const short = window.matchMedia('(max-height: 540px)').matches;
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const android = /Android/i.test(ua);
+    return coarse || narrow || short || android;
+  } catch {
+    return false;
+  }
 }
 
 function clampVolume(value: unknown, fallback: number): number {
@@ -171,4 +178,24 @@ export function cinematicScale(intensity: CinematicIntensity): number {
   if (intensity === 'brief') return 0.45;
   if (intensity === 'off') return 0.12;
   return 1;
+}
+
+export const MOBILE_DPR_CAP = 1.25;
+
+export const MOBILE_SHADOW_SIZE = 512;
+
+export function mobileQuality(base: GraphicsQuality): GraphicsQuality {
+  const cap: [number, number] = [1, Math.min(base.dpr[1], MOBILE_DPR_CAP)];
+  return {
+    ...base,
+    dpr: cap,
+    bloom: false,
+    bloomIntensity: 0,
+    shadowMapSize: Math.min(base.shadowMapSize, MOBILE_SHADOW_SIZE),
+  };
+}
+
+export function deviceQuality(preset: GraphicsPreset, mobile: boolean): GraphicsQuality {
+  const base = GRAPHICS_QUALITY[preset];
+  return mobile ? mobileQuality(base) : base;
 }

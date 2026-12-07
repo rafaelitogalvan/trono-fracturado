@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   package:
@@ -48,3 +48,16 @@ jobs:
           path: package/Trono-Fracturado.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish direct APK on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Trono Fracturado — APK directo
+          body: |
+            Instalación directa en Android: descarga `Trono-Fracturado.apk` y ábrelo.
+            Es un APK de depuración (firma debug), pensado para probar en dispositivo físico.
+            Compilado desde `${{ github.sha }}`.
+          files: package/Trono-Fracturado.apk
+          prerelease: true
+          fail_on_unmatched_files: true
+          make_latest: true

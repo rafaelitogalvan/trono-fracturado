@@ -13,12 +13,16 @@ import { useCampaignStore } from '../store/useCampaignStore';
 import { useCommander } from '../store/useAvatarStore';
 import { AvatarSelector } from './AvatarSelector';
 import { Crest } from './Crest';
+import { OrnamentDivider, OrnamentFrame } from './OrnamentFrame';
+import { useEconomyStore } from '../store/useEconomyStore';
 import { PortraitAvatar } from './PortraitAvatar';
 
 interface CampaignMapProps {
   onOpen: (chapterId: string) => void;
   onBack: () => void;
 }
+
+const NODE_SHORT = ['Frontera', 'Puente', 'Paso', 'Catedral', 'Trono'];
 
 const OBJECTIVE_LABEL: Record<string, string> = {
   checkmate: 'Mate',
@@ -176,6 +180,7 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
   }, [isUnlocked, progress.completed]);
 
   const commander = useCommander();
+  const coins = useEconomyStore((state) => state.coins);
   const reduceMotion = useReducedMotion();
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(defaultId);
@@ -208,39 +213,38 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
 
   return (
     <main className="campaign-map-screen">
-      <header className="chapters-header">
-        <button type="button" className="ghost-button" onClick={onBack}>
+      <header className="chapters-bar">
+        <button type="button" className="bar-button" onClick={onBack}>
           ← Campamento
         </button>
-        <div>
-          <p className="chapters-eyebrow">Modo Historia</p>
-          <h1 className="chapters-title">Crónicas del Trono Fracturado</h1>
-          <p className="chapters-subtitle">
-            {progress.completed.length} de {CHAPTERS.length} capítulos escritos · {unlockedCount} disponibles
-            {campaignComplete ? ' · crónica completa' : ''}
-          </p>
-        </div>
-        <div className="chapters-header-actions">
-          <button type="button" className="ghost-button" onClick={() => setAvatarOpen(true)}>Elegir comandante</button>
+        <p className="bar-banner">
+          Crónicas del Trono <span>{progress.completed.length}/{CHAPTERS.length}</span>
+          <em>{unlockedCount} abiertos</em>
+        </p>
+        <div className="bar-actions">
+          <span className="bar-coins" aria-label={`${coins} monedas`}>◉ {coins}</span>
+          <button type="button" className="bar-button" onClick={() => setAvatarOpen(true)}>
+            {commander.name.split(' ').slice(-1)[0]}
+          </button>
           {confirmReset ? (
             <>
               <button
                 type="button"
-                className="ghost-button is-danger"
+                className="bar-button is-danger"
                 onClick={() => {
                   resetCampaign();
                   setConfirmReset(false);
                 }}
               >
-                Confirmar borrado
+                Confirmar
               </button>
-              <button type="button" className="ghost-button" onClick={() => setConfirmReset(false)}>
+              <button type="button" className="bar-button" onClick={() => setConfirmReset(false)}>
                 Cancelar
               </button>
             </>
           ) : (
-            <button type="button" className="ghost-button" onClick={() => setConfirmReset(true)}>
-              Reiniciar campaña
+            <button type="button" className="bar-button" onClick={() => setConfirmReset(true)}>
+              Reiniciar
             </button>
           )}
         </div>
@@ -287,20 +291,16 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
                 onClick={() => chooseChapter(entry.id)}
               >
                 <span className="map-node-seal">
-                  <Crest faction={rivalEntry.faction} size={44} />
+                  <Crest faction={rivalEntry.faction} size={38} />
                 </span>
-                <span className="map-node-body">
-                  <span className="map-node-index">{entry.subtitle}</span>
-                  <span className="map-node-title">{entry.title}</span>
-                  <span className="map-node-region">{entryNode.region}</span>
-                  <span className={`map-node-state is-${state}`}>{NODE_STATE_LABEL[state]}</span>
+                <span className="map-node-pill">
+                  <span className="map-node-index">{entry.subtitle.replace('Capítulo ', '')}</span>
+                  <span className="map-node-short">{NODE_SHORT[index]}</span>
                 </span>
                 {state === 'complete' ? <span className="map-node-banner" aria-hidden="true" /> : null}
                 {state === 'available' ? <span className="map-node-army" aria-hidden="true" /> : null}
                 {state === 'sealed' ? (
-                  <span className="map-node-lock" aria-hidden="true">
-                    ⌧
-                  </span>
+                  <span className="map-node-lock" aria-hidden="true">✦</span>
                 ) : null}
               </button>
             );
@@ -314,11 +314,12 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
 
         <motion.aside
           key={chapter.id}
-          className="mission-card chapter-brief"
+          className="mission-panel"
           initial={{ opacity: 0, x: 14 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.24 }}
         >
+        <OrnamentFrame tone="parchment" label="Misión del capítulo" className="mission-frame">
           <div className="mission-card-portrait">
             <PortraitAvatar character={rival} size={132} dimmed={!unlocked} speaking={unlocked} />
           </div>
@@ -370,9 +371,13 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
               </div>
             ) : null}
           </dl>
+          <OrnamentDivider />
+          {campaignComplete ? (
+            <p className="mission-card-complete">Crónica completa · el trono vuelve a estar entero</p>
+          ) : null}
           <button
             type="button"
-            className="ghost-button is-primary mission-card-play"
+            className="gold-button mission-card-play"
             disabled={!unlocked || destination !== null}
             onClick={() => {
               playInterfaceSound();
@@ -381,11 +386,9 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
           >
             {!unlocked ? 'Sellado' : completed ? 'Repetir capítulo' : 'Marcha hacia la batalla'}
           </button>
-        </motion.aside>
-      </div>
-
-      <section className="wardrobe chapter-arsenal">
-        <h2 className="panel-title">Arsenal ceremonial</h2>
+      <details className="arsenal-drawer">
+        <summary>Arsenal ceremonial</summary>
+        <div className="arsenal-body">
         <div className="wardrobe-grid">
           <button
             type="button"
@@ -423,7 +426,13 @@ export function CampaignMap({ onOpen, onBack }: CampaignMapProps): JSX.Element {
             <p className="panel-hint">Aún no has ganado ninguna reliquia. La ceniza espera.</p>
           ) : null}
         </div>
-      </section>
+        </div>
+        </details>
+        </OrnamentFrame>
+        </motion.aside>
+      </div>
+
+
       {avatarOpen ? <AvatarSelector onClose={() => setAvatarOpen(false)} /> : null}
     </main>
   );

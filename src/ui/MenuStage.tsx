@@ -1,16 +1,17 @@
 import { Suspense, useEffect, useMemo } from 'react';
 import type { JSX } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
 import { allSquares } from '../core/constants';
 import type { BoardPiece, PieceColor, PieceType } from '../core/types';
 import { Brazier } from '../engine3d/Brazier';
 import { GEO, TILE_HEIGHT, squareToWorld } from '../engine3d/geometry';
 import { tileMaterialFor } from '../engine3d/materials';
 import { preloadBattleModels } from '../engine3d/models/modelPreload';
+import { WebGLContextGuard } from '../engine3d/WebGLContextGuard';
 import { Piece3D } from '../engine3d/PieceFactory';
-import { useSettingsStore } from '../store/useSettingsStore';
-import { qualityFor } from '../settings/preferences';
+import { useGraphicsQuality } from '../settings/useGraphicsQuality';
 
 const FORMATION: { type: PieceType; color: PieceColor; file: string; rank: string }[] = [
   { type: 'r', color: 'w', file: 'a', rank: '1' },
@@ -37,8 +38,36 @@ const FORMATION: { type: PieceType; color: PieceColor; file: string; rank: strin
 
 const CORNERS: [number, number][] = [[-4.9, -4.9], [4.9, -4.9], [-4.9, 4.9], [4.9, 4.9]];
 
+function SceneDisposer(): null {
+  const scene = useThree((state) => state.scene);
+  const gl = useThree((state) => state.gl);
+  useEffect(() => {
+    return () => {
+      const textures = new Set<THREE.Texture>();
+      const materials = new Set<THREE.Material>();
+      const geometries = new Set<THREE.BufferGeometry>();
+      scene.traverse((child) => {
+        const mesh = child as { geometry?: THREE.BufferGeometry; material?: THREE.Material | THREE.Material[] };
+        if (mesh.geometry) geometries.add(mesh.geometry);
+        const materialList = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        for (const material of materialList) {
+          materials.add(material);
+          for (const value of Object.values(material)) {
+            if (value instanceof THREE.Texture) textures.add(value);
+          }
+        }
+      });
+      for (const geometry of geometries) geometry.dispose();
+      for (const material of materials) material.dispose();
+      for (const texture of textures) texture.dispose();
+      gl.dispose();
+    };
+  }, [scene, gl]);
+  return null;
+}
+
 function MenuStage(): JSX.Element {
-  const quality = qualityFor(useSettingsStore((state) => state.graphics));
+  const quality = useGraphicsQuality();
   const squares = useMemo(() => allSquares(), []);
   const pieces = useMemo<BoardPiece[]>(
     () =>
@@ -63,6 +92,8 @@ function MenuStage(): JSX.Element {
       camera={{ position: [7.6, 6.2, 8.4], fov: 42, near: 0.1, far: 120 }}
       gl={{ antialias: true }}
     >
+      <SceneDisposer />
+      <WebGLContextGuard onChange={() => undefined} />
       <color attach="background" args={['#080609']} />
       <fogExp2 attach="fog" args={['#0d0a10', 0.045]} />
       <hemisphereLight args={['#ffe8c8', '#221b18', 0.55]} />

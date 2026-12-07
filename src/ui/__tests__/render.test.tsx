@@ -102,8 +102,10 @@ describe('interfaz · render sin errores', () => {
     const html = renderToString(
       createElement(CampaignMap, { onOpen: () => undefined, onBack: () => undefined }),
     );
-    const subtitle = html.match(/<p class="chapters-subtitle">(.*?)<\/p>/)?.[1] ?? '';
-    expect(subtitle.replace(/<!-- -->/g, '')).toContain('0 de 5 capítulos escritos');
+    const banner = (html.match(/<p class="bar-banner">(.*?)<\/p>/)?.[1] ?? '').replace(/<!-- -->/g, '');
+    expect(banner).toContain('Crónicas del Trono');
+    expect(banner).toContain('0/5');
+    expect(banner).toContain('1 abiertos');
     expect(html).toContain('Aún no has ganado ninguna reliquia');
   });
 });
