@@ -3,38 +3,21 @@ import { Canvas } from '@react-three/fiber';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import { BlendFunction, KernelSize } from 'postprocessing';
 import * as THREE from 'three';
+import { getAmbience } from '../campaign/ambience';
 import { useGameStore } from '../store/useGameStore';
+import { Atmosphere } from './Atmosphere';
 import { Board3D } from './Board3D';
 import { CameraRig } from './CameraRig';
 import { CAMERA_PRESETS } from './cameraPresets';
+import { AmbienceWeather } from './Weather';
 
-function Lighting(): JSX.Element {
-  return (
-    <group name="lighting">
-      <hemisphereLight args={['#7286c9', '#120d16', 0.72]} />
-      <directionalLight
-        castShadow
-        position={[5.4, 9.6, 6.2]}
-        intensity={2.6}
-        color="#fff1d4"
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0006}
-        shadow-normalBias={0.022}
-        shadow-camera-near={0.5}
-        shadow-camera-far={32}
-        shadow-camera-left={-7.5}
-        shadow-camera-right={7.5}
-        shadow-camera-top={7.5}
-        shadow-camera-bottom={-7.5}
-      />
-      <directionalLight position={[-6.4, 4.6, -7.2]} intensity={0.85} color="#6f7dff" />
-      <directionalLight position={[0.4, 2.2, 8.6]} intensity={0.42} color="#ffb37a" />
-    </group>
-  );
-}
+const INITIAL_BACKGROUND = '#150f14';
+const INITIAL_FOG = '#241a1c';
+const INITIAL_FOG_DENSITY = 0.02;
 
 export function ArenaScene(): JSX.Element {
   const cameraMode = useGameStore((state) => state.cameraMode);
+  const ambience = getAmbience(useGameStore((state) => state.ambience));
   const preset = CAMERA_PRESETS[cameraMode];
 
   return (
@@ -48,13 +31,14 @@ export function ArenaScene(): JSX.Element {
           alpha: false,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.1,
+          toneMappingExposure: ambience.exposure,
         }}
       >
-        <color attach="background" args={['#08060c']} />
-        <fogExp2 attach="fog" args={['#08060c', 0.028]} />
-        <Lighting />
+        <color attach="background" args={[INITIAL_BACKGROUND]} />
+        <fogExp2 attach="fog" args={[INITIAL_FOG, INITIAL_FOG_DENSITY]} />
+        <Atmosphere />
         <Board3D />
+        <AmbienceWeather />
         <CameraRig />
         <EffectComposer multisampling={4}>
           <Bloom

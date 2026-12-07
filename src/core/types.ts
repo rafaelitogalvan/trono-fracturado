@@ -90,6 +90,9 @@ export type EndReason =
   | 'insufficientMaterial'
   | 'threefoldRepetition'
   | 'fiftyMoveRule'
+  | 'timeout'
+  | 'mission'
+  | 'resignation'
   | 'ongoing';
 
 export interface GameStatus {

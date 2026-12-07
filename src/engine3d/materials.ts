@@ -203,3 +203,18 @@ export function getArenaMaterials(): ArenaMaterials {
   };
   return arenaCache;
 }
+
+const BASE_ACCENT: Record<FactionId, string> = { dawn: '#ffd98a', ash: '#ff5a2b' };
+
+export function applyCosmeticAccent(faction: FactionId, accent: string | null): void {
+  const materials = getFactionMaterials(faction);
+  const target = new THREE.Color(accent ?? BASE_ACCENT[faction]);
+  materials.rune.emissive.copy(target);
+  materials.rune.color.copy(target).lerp(new THREE.Color('#ffffff'), 0.25);
+  materials.rune.emissiveIntensity = accent ? 2.5 : 1.8;
+  materials.crystal.emissive.copy(target);
+  materials.eye.color.copy(target).multiplyScalar(2.4);
+  materials.rune.needsUpdate = true;
+  materials.crystal.needsUpdate = true;
+  materials.eye.needsUpdate = true;
+}

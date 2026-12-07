@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { buildCinematicSequence } from '../animation/events';
 import type { CinematicEvent } from '../animation/events';
+import type { AmbienceId } from '../campaign/ambience';
+import { evaluateMission } from '../campaign/objectives';
+import type { MissionOutcome, MissionSpec } from '../campaign/objectives';
+import { createClock, expiredSide, tickClock as advanceClock } from '../campaign/tempo';
+import type { ClockState, TimeControlId } from '../campaign/tempo';
 import { BOT_PROFILES, BotAI } from '../core/BotAI';
 import type { BotLevel, BotSearchResult } from '../core/BotAI';
 import { ChessEngine, STANDARD_FEN } from '../core/ChessEngine';
@@ -8,6 +13,7 @@ import type {
   BoardPiece,
   BoardSquare,
   CameraMode,
+  EndReason,
   GameMode,
   GameStatus,
   LegalTarget,
@@ -60,6 +66,10 @@ export interface GameStore {
   isResolving: boolean;
   banner: string | null;
   battleLog: MoveRecord[];
+  ambience: AmbienceId;
+  mission: MissionSpec | null;
+  missionOutcome: MissionOutcome | null;
+  clock: ClockState;
   selectSquare: (square: BoardSquare) => void;
   clearSelection: () => void;
   attemptMove: (from: BoardSquare, to: BoardSquare, promotion?: PromotionSymbol) => MoveOutcome;
@@ -68,6 +78,7 @@ export interface GameStore {
   undoMove: () => void;
   newGame: (options?: NewGameOptions) => void;
   setDifficulty: (level: BotLevel) => void;
+  setPlayerColor: (color: PieceColor) => void;
   setCameraMode: (mode: CameraMode) => void;
   setMode: (mode: GameMode) => void;
   requestBotMove: () => Promise<void>;
@@ -76,6 +87,9 @@ export interface GameStore {
   dismissBanner: () => void;
   hint: () => BotSearchResult | null;
   loadFen: (fen: string) => void;
+  setAmbience: (id: AmbienceId) => void;
+  tickClock: (deltaMs: number) => void;
+  rematch: () => void;
 }
 
 export interface NewGameOptions {
@@ -83,6 +97,9 @@ export interface NewGameOptions {
   difficulty?: BotLevel;
   fen?: string;
   mode?: GameMode;
+  ambience?: AmbienceId;
+  mission?: MissionSpec | null;
+  timeControl?: TimeControlId;
 }
 
 const session: {
@@ -90,12 +107,29 @@ const session: {
   generation: number;
   botPromise: Promise<void> | null;
   botGeneration: number;
+  config: NewGameOptions;
 } = {
   engine: new ChessEngine(),
   generation: 0,
   botPromise: null,
   botGeneration: -1,
+  config: {},
 };
+
+function withMissionStatus(status: GameStatus, mission: MissionSpec | null, outcome: MissionOutcome | null): GameStatus {
+  if (!outcome || outcome.state !== 'cleared' || status.isGameOver) return status;
+  const winner = mission?.playerColor ?? 'w';
+  const reason: EndReason = outcome.reason === 'mission' ? 'mission' : 'checkmate';
+  return {
+    ...status,
+    isGameOver: true,
+    isCheckmate: false,
+    isDraw: false,
+    result: winner === 'w' ? 'white' : 'black',
+    winner,
+    endReason: reason,
+  };
+}
 
 function describeBanner(record: MoveRecord): string {
   if (record.isCheckmate) return `¡Jaque mate! ${record.pieceName} sella la batalla en ${record.to}`;
@@ -136,6 +170,10 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   isResolving: false,
   banner: null,
   battleLog: [],
+  ambience: 'dawn',
+  mission: null,
+  missionOutcome: null,
+  clock: createClock('unlimited'),
 
   selectSquare: (square) => {
     const state = get();
@@ -167,7 +205,9 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     const boardBefore = session.engine.board();
     try {
       const record = session.engine.move({ from, to, promotion });
-      const status = session.engine.status();
+      const engineStatus = session.engine.status();
+      const outcome = evaluateMission(state.mission, record, engineStatus);
+      const status = withMissionStatus(engineStatus, state.mission, outcome);
       const events = buildCinematicSequence({
         record,
         boardBefore,
@@ -177,6 +217,9 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       const [first, ...rest] = events;
       set({
         ...snapshotOf(session.engine),
+        status,
+        missionOutcome: state.mission ? outcome : null,
+        clock: { ...state.clock, running: state.clock.running && !status.isGameOver },
         selected: null,
         legalTargets: [],
         pendingPromotion: null,
@@ -220,6 +263,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       activeEvent: null,
       isResolving: false,
       isThinking: false,
+      missionOutcome: state.mission ? evaluateMission(state.mission, null, session.engine.status()) : null,
       banner: 'Jugada revertida por el Consejo de Guerra',
     });
   },
@@ -227,16 +271,35 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   newGame: (options = {}) => {
     const state = get();
     session.generation += 1;
-    session.engine = new ChessEngine(options.fen ?? STANDARD_FEN);
+    const fen = options.fen ?? STANDARD_FEN;
+    session.engine = new ChessEngine(fen);
     const playerColor = options.playerColor ?? state.playerColor;
     const difficulty = options.difficulty ?? state.difficulty;
     const mode = options.mode ?? state.mode;
+    const ambience = options.ambience ?? state.ambience;
+    const mission = options.mission === undefined ? state.mission : options.mission;
+    const timeControl = options.timeControl ?? state.clock.control;
+    session.config = {
+      playerColor,
+      difficulty,
+      fen,
+      mode,
+      ambience,
+      mission,
+      timeControl,
+    };
+    const status = session.engine.status();
+    const outcome = mission ? evaluateMission(mission, null, status) : null;
     set({
       ...snapshotOf(session.engine),
       initialFen: session.engine.initialFen,
       playerColor,
       difficulty,
       mode,
+      ambience,
+      mission,
+      missionOutcome: outcome,
+      clock: createClock(timeControl),
       selected: null,
       legalTargets: [],
       pendingPromotion: null,
@@ -252,7 +315,46 @@ export const useGameStore = create<GameStore>()((set, get) => ({
     }
   },
 
+  rematch: () => {
+    get().newGame({ ...session.config });
+  },
+
+  setAmbience: (id) => set({ ambience: id }),
+
+  tickClock: (deltaMs) => {
+    const state = get();
+    if (!state.clock.running || state.status.isGameOver) return;
+    if (state.isThinking || state.isResolving) return;
+    if (state.turn !== state.playerColor) return;
+    const next = advanceClock(state.clock, state.turn, deltaMs);
+    const expired = expiredSide(next);
+    if (!expired) {
+      set({ clock: next });
+      return;
+    }
+    const winner: PieceColor = expired === 'w' ? 'b' : 'w';
+    const status: GameStatus = {
+      ...state.status,
+      isGameOver: true,
+      isCheckmate: false,
+      isDraw: false,
+      result: winner === 'w' ? 'white' : 'black',
+      winner,
+      endReason: 'timeout',
+    };
+    set({
+      clock: { ...next, running: false },
+      status,
+      banner:
+        expired === state.playerColor
+          ? 'Se agotó tu tiempo: el rival reclama el campo'
+          : 'El rival se queda sin tiempo',
+    });
+  },
+
   setDifficulty: (level) => set({ difficulty: level }),
+
+  setPlayerColor: (color) => set({ playerColor: color }),
 
   setCameraMode: (mode) => set({ cameraMode: mode }),
 
@@ -327,6 +429,8 @@ export const useGameStore = create<GameStore>()((set, get) => ({
   loadFen: (fen) => {
     session.generation += 1;
     session.engine = new ChessEngine(fen);
+    const mission = get().mission;
+    const status = session.engine.status();
     set({
       ...snapshotOf(session.engine),
       initialFen: session.engine.initialFen,
@@ -337,6 +441,7 @@ export const useGameStore = create<GameStore>()((set, get) => ({
       activeEvent: null,
       isResolving: false,
       isThinking: false,
+      missionOutcome: mission ? evaluateMission(mission, null, status) : null,
       banner: 'Posición cargada desde los archivos del reino',
     });
   },

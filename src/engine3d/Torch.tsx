@@ -9,9 +9,10 @@ interface TorchProps {
   position: [number, number, number];
   seed: number;
   intensity?: number;
+  color?: string;
 }
 
-export function Torch({ position, seed, intensity = 26 }: TorchProps): JSX.Element {
+export function Torch({ position, seed, intensity = 26, color = '#ff9a4d' }: TorchProps): JSX.Element {
   const lightRef = useRef<THREE.PointLight>(null);
   const flameRef = useRef<THREE.Sprite>(null);
   const haloRef = useRef<THREE.Sprite>(null);
@@ -47,7 +48,7 @@ export function Torch({ position, seed, intensity = 26 }: TorchProps): JSX.Eleme
       <sprite ref={flameRef} position={[0, 0.5, 0]} scale={[0.42, 0.66, 1]}>
         <spriteMaterial
           map={materials.flame.map}
-          color={new THREE.Color(0xffb066).multiplyScalar(2.4)}
+          color={new THREE.Color(color).multiplyScalar(2.4)}
           transparent
           blending={THREE.AdditiveBlending}
           depthWrite={false}
@@ -56,14 +57,14 @@ export function Torch({ position, seed, intensity = 26 }: TorchProps): JSX.Eleme
       <sprite ref={haloRef} position={[0, 0.5, 0]} scale={[1.5, 1.5, 1]}>
         <spriteMaterial
           map={materials.ember.map}
-          color={new THREE.Color(0xff8c3a).multiplyScalar(1.1)}
+          color={new THREE.Color(color).multiplyScalar(1.1)}
           transparent
           opacity={0.55}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
         />
       </sprite>
-      <pointLight ref={lightRef} color="#ff9a4d" intensity={intensity} distance={9} decay={2} position={[0, 0.6, 0]} />
+      <pointLight ref={lightRef} color={color} intensity={intensity} distance={9} decay={2} position={[0, 0.6, 0]} />
     </group>
   );
 }

@@ -1,12 +1,15 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { JSX } from 'react';
+import { getAmbience } from '../campaign/ambience';
+import { getCosmetic } from '../campaign/cosmetics';
 import { allSquares } from '../core/constants';
 import type { BoardSquare } from '../core/types';
+import { useCampaignStore } from '../store/useCampaignStore';
 import { useGameStore } from '../store/useGameStore';
 import { GEO, TILE_HEIGHT, squareToWorld } from './geometry';
 import { CombatGhosts } from './CombatGhosts';
 import { CombatStage } from './CombatStage';
-import { getArenaMaterials } from './materials';
+import { applyCosmeticAccent, getArenaMaterials } from './materials';
 import { Piece3D } from './PieceFactory';
 import { RunicIndicators } from './RunicIndicators';
 import { Sparks } from './Sparks';
@@ -66,8 +69,17 @@ export function Board3D(): JSX.Element {
   const board = useGameStore((state) => state.board);
   const selected = useGameStore((state) => state.selected);
   const selectSquare = useGameStore((state) => state.selectSquare);
+  const playerColor = useGameStore((state) => state.playerColor);
+  const ambienceId = useGameStore((state) => state.ambience);
+  const selectedCosmetic = useCampaignStore((state) => state.selectedCosmetic);
   const materials = useMemo(() => getArenaMaterials(), []);
   const squares = useMemo(() => allSquares(), []);
+  const ambience = getAmbience(ambienceId);
+
+  useEffect(() => {
+    const cosmetic = getCosmetic(selectedCosmetic);
+    applyCosmeticAccent(playerColor === 'w' ? 'dawn' : 'ash', cosmetic ? cosmetic.rune : null);
+  }, [selectedCosmetic, playerColor]);
 
   return (
     <group name="arena">
@@ -102,10 +114,10 @@ export function Board3D(): JSX.Element {
       ))}
       <CombatGhosts />
       <CombatStage />
-      <Torch position={[-CORNER, 1.32, -CORNER]} seed={1.3} />
-      <Torch position={[CORNER, 1.32, -CORNER]} seed={4.7} />
-      <Torch position={[-CORNER, 1.32, CORNER]} seed={8.1} />
-      <Torch position={[CORNER, 1.32, CORNER]} seed={2.9} />
+      <Torch position={[-CORNER, 1.32, -CORNER]} seed={1.3} intensity={ambience.torch.intensity} color={ambience.torch.color} />
+      <Torch position={[CORNER, 1.32, -CORNER]} seed={4.7} intensity={ambience.torch.intensity} color={ambience.torch.color} />
+      <Torch position={[-CORNER, 1.32, CORNER]} seed={8.1} intensity={ambience.torch.intensity} color={ambience.torch.color} />
+      <Torch position={[CORNER, 1.32, CORNER]} seed={2.9} intensity={ambience.torch.intensity} color={ambience.torch.color} />
       <Sparks />
     </group>
   );

@@ -1,24 +1,25 @@
 import type { JSX } from 'react';
 import { motion } from 'framer-motion';
-import { BOT_LEVELS, BOT_PROFILES } from '../core/BotAI';
-import type { PieceColor } from '../core/types';
+import { CHAPTERS } from '../campaign/chapters';
 import { FACTIONS } from '../campaign/factions';
+import { BOT_PROFILES } from '../core/BotAI';
+import { useCampaignStore } from '../store/useCampaignStore';
 import { useGameStore } from '../store/useGameStore';
+import { playInterfaceSound } from '../audio/useSoundBridge';
 import { Crest } from './Crest';
 
 interface MainMenuProps {
-  onStart: () => void;
+  onClassic: () => void;
+  onCampaign: () => void;
 }
 
-export function MainMenu({ onStart }: MainMenuProps): JSX.Element {
-  const playerColor = useGameStore((state) => state.playerColor);
+export function MainMenu({ onClassic, onCampaign }: MainMenuProps): JSX.Element {
   const difficulty = useGameStore((state) => state.difficulty);
-  const newGame = useGameStore((state) => state.newGame);
-  const setDifficulty = useGameStore((state) => state.setDifficulty);
-
-  const chooseSide = (color: PieceColor): void => {
-    newGame({ playerColor: color, difficulty });
-  };
+  const playerColor = useGameStore((state) => state.playerColor);
+  const progress = useCampaignStore((state) => state.progress);
+  const profile = BOT_PROFILES[difficulty];
+  const faction = FACTIONS[playerColor === 'w' ? 'dawn' : 'ash'];
+  const completed = progress.completed.length;
 
   return (
     <main className="menu">
@@ -36,52 +37,62 @@ export function MainMenu({ onStart }: MainMenuProps): JSX.Element {
         </p>
       </motion.div>
 
-      <div className="menu-sides">
-        {(['w', 'b'] as PieceColor[]).map((color) => {
-          const faction = FACTIONS[color === 'w' ? 'dawn' : 'ash'];
-          const active = playerColor === color;
-          return (
-            <motion.button
-              type="button"
-              key={color}
-              className={`faction-card ${active ? 'is-active' : ''}`}
-              onClick={() => {
-                chooseSide(color);
-              }}
-              whileHover={{ y: -4 }}
-              transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-            >
-              <Crest faction={faction.id} size={72} />
-              <span className="faction-name">{faction.name}</span>
-              <span className="faction-motto">«{faction.motto}»</span>
-              <span className="faction-commander">Al mando de {faction.commander}</span>
-              <span className="faction-side">{color === 'w' ? 'Juega con las blancas' : 'Juega con las negras'}</span>
-            </motion.button>
-          );
-        })}
+      <div className="menu-modes">
+        <motion.button
+          type="button"
+          className="mode-card"
+          whileHover={{ y: -5 }}
+          transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+          onClick={() => {
+            playInterfaceSound();
+            onCampaign();
+          }}
+        >
+          <span className="mode-eyebrow">Modo historia</span>
+          <span className="mode-title">Cinco capítulos de ceniza</span>
+          <span className="mode-copy">
+            Prólogos, epílogos, desafíos desde posiciones históricas y reliquias que cambian tus runas.
+          </span>
+          <span className="mode-meta">
+            {completed} / {CHAPTERS.length} capítulos escritos
+          </span>
+        </motion.button>
+
+        <motion.button
+          type="button"
+          className="mode-card"
+          whileHover={{ y: -5 }}
+          transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+          onClick={() => {
+            playInterfaceSound();
+            onClassic();
+          }}
+        >
+          <span className="mode-eyebrow">Batalla campal</span>
+          <span className="mode-title">Ajedrez puro, campo de honor</span>
+          <span className="mode-copy">
+            Elige bando, comandante rival, escenario y reloj. Reglas FIDE completas de la primera a la última jugada.
+          </span>
+          <span className="mode-meta">
+            Rival actual: {profile.label} · ELO {profile.rating}
+          </span>
+        </motion.button>
       </div>
 
-      <section className="menu-difficulty">
-        <h2 className="panel-title">Comandante enemigo</h2>
-        <div className="difficulty-grid difficulty-grid-wide">
-          {BOT_LEVELS.map((level) => {
-            const profile = BOT_PROFILES[level];
-            return (
-              <button
-                type="button"
-                key={level}
-                className={`difficulty-card ${level === difficulty ? 'is-active' : ''}`}
-                onClick={() => {
-                  setDifficulty(level);
-                }}
-              >
-                <span className="difficulty-label">{profile.label}</span>
-                <span className="difficulty-rating">ELO {profile.rating}</span>
-                <span className="difficulty-copy">{profile.description}</span>
-              </button>
-            );
-          })}
-        </div>
+      <section className="menu-sides menu-sides-compact">
+        {(['w', 'b'] as const).map((color) => {
+          const item = FACTIONS[color === 'w' ? 'dawn' : 'ash'];
+          const active = playerColor === color;
+          return (
+            <div key={color} className={`faction-badge ${active ? 'is-active' : ''}`}>
+              <Crest faction={item.id} size={44} />
+              <div>
+                <p className="faction-name">{item.name}</p>
+                <p className="faction-motto">«{item.motto}»</p>
+              </div>
+            </div>
+          );
+        })}
       </section>
 
       <motion.button
@@ -90,15 +101,17 @@ export function MainMenu({ onStart }: MainMenuProps): JSX.Element {
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         onClick={() => {
-          newGame({ playerColor, difficulty });
-          onStart();
+          playInterfaceSound();
+          onClassic();
         }}
       >
         Desenvainar
       </motion.button>
 
       <p className="menu-footer">
-        Reglas FIDE completas · motor determinista · IA con poda alfa-beta
+        Reglas FIDE completas · motor determinista · IA con poda alfa-beta · audio sintetizado en tiempo real
+        <br />
+        Comandante del Alba: {faction.commander}
       </p>
     </main>
   );
