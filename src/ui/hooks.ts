@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { directorState } from '../animation/directorStatus';
 import { useGameStore } from '../store/useGameStore';
 
 export function useCinematicClock(): void {
@@ -7,7 +8,9 @@ export function useCinematicClock(): void {
 
   useEffect(() => {
     if (!activeEvent) return;
+    if (directorState.attached) return;
     const timer = window.setTimeout(() => {
+      if (directorState.attached) return;
       completeActiveEvent();
     }, activeEvent.durationMs);
     return () => {

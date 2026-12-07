@@ -1,23 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { BoardSquare } from '../core/types';
 
-export const SQUARE_STEP = 1.06;
-export const TILE_SIZE = 0.96;
-export const TILE_HEIGHT = 0.16;
-export const BOARD_HALF_EXTENT = 4 * SQUARE_STEP;
-export const BOARD_Y = 0;
+import { TILE_HEIGHT, TILE_SIZE } from './boardLayout';
 
-const FILE_BASE = 'abcdefgh';
-
-export function squareToWorld(square: BoardSquare): { x: number; z: number } {
-  const file = FILE_BASE.indexOf(square[0]);
-  const rank = Number.parseInt(square[1], 10) - 1;
-  return {
-    x: (file - 3.5) * SQUARE_STEP,
-    z: (3.5 - rank) * SQUARE_STEP,
-  };
-}
+export { BOARD_HALF_EXTENT, BOARD_Y, PIECE_Y, SQUARE_STEP, TILE_HEIGHT, TILE_SIZE, squareToWorld } from './boardLayout';
 
 function lathe(points: [number, number][], segments = 32): THREE.LatheGeometry {
   return new THREE.LatheGeometry(

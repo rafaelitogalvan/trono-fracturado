@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { JSX } from 'react';
 import * as THREE from 'three';
 import type { BoardPiece, PieceType } from '../core/types';
-import { GEO, pieceScale, squareToWorld } from './geometry';
+import { combatDirector, createPieceHandle } from '../animation/CombatDirector';
+import { resolveMountSquare } from '../animation/mountResolver';
+import { PIECE_Y, GEO, pieceScale, squareToWorld } from './geometry';
 import { materialsForColor } from './materials';
 import type { FactionMaterials } from './materials';
 import { RIG_NODES } from './rig';
@@ -322,20 +324,39 @@ const BUILDERS: Record<PieceType, (props: RigProps) => JSX.Element> = {
 export interface Piece3DProps {
   piece: BoardPiece;
   selected: boolean;
+  ghostId?: string;
 }
 
-export function Piece3D({ piece, selected }: Piece3DProps): JSX.Element {
+export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element {
   const materials = useMemo(() => materialsForColor(piece.color), [piece.color]);
   const Builder = BUILDERS[piece.type];
-  const position = useMemo(() => squareToWorld(piece.square), [piece.square]);
+  const rootRef = useRef<THREE.Group>(null);
+  const position = useMemo(
+    () => squareToWorld(ghostId ? piece.square : resolveMountSquare(piece.square)),
+    [piece.square, ghostId],
+  );
   const rotation = piece.color === 'b' ? Math.PI : 0;
   const scale = pieceScale(piece.type) * 0.82;
   const lift = selected ? 0.06 : 0;
 
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const handle = createPieceHandle({
+      square: piece.square,
+      color: piece.color,
+      type: piece.type,
+      root,
+      homeRotationY: rotation,
+    });
+    return ghostId ? combatDirector.registerGhost(ghostId, handle) : combatDirector.registerPiece(handle);
+  }, [piece.square, piece.color, piece.type, rotation, ghostId]);
+
   return (
     <group
+      ref={rootRef}
       name={`piece-${piece.color}-${piece.type}-${piece.square}`}
-      position={[position.x, 0.09 + lift, position.z]}
+      position={[position.x, PIECE_Y + lift, position.z]}
       rotation={[0, rotation, 0]}
       scale={scale}
     >

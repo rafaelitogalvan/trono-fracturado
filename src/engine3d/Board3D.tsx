@@ -4,6 +4,8 @@ import { allSquares } from '../core/constants';
 import type { BoardSquare } from '../core/types';
 import { useGameStore } from '../store/useGameStore';
 import { GEO, TILE_HEIGHT, squareToWorld } from './geometry';
+import { CombatGhosts } from './CombatGhosts';
+import { CombatStage } from './CombatStage';
 import { getArenaMaterials } from './materials';
 import { Piece3D } from './PieceFactory';
 import { RunicIndicators } from './RunicIndicators';
@@ -98,6 +100,8 @@ export function Board3D(): JSX.Element {
           selected={selected === piece.square}
         />
       ))}
+      <CombatGhosts />
+      <CombatStage />
       <Torch position={[-CORNER, 1.32, -CORNER]} seed={1.3} />
       <Torch position={[CORNER, 1.32, -CORNER]} seed={4.7} />
       <Torch position={[-CORNER, 1.32, CORNER]} seed={8.1} />
