@@ -14,6 +14,28 @@ export type SoundId =
 
 export const MUSIC_IDS: ReadonlySet<SoundId> = new Set<SoundId>(['horn', 'fanfare', 'defeat']);
 
+const SCORE_FILES = {
+  menu: 'castle.mp3',
+  chapters: 'bard.mp3',
+  battle: 'pursuit.mp3',
+  classic: 'war.mp3',
+} as const;
+
+export type ScoreMode = keyof typeof SCORE_FILES;
+
+const RECORDED_CUES: Partial<Record<SoundId, { file: string; gain: number }>> = {
+  clash: { file: 'swords.mp3', gain: 0.8 },
+  siege: { file: 'mace.mp3', gain: 0.85 },
+  fall: { file: 'fall.mp3', gain: 0.75 },
+  fanfare: { file: 'victory.mp3', gain: 0.75 },
+};
+
+async function loadRecording(ctx: AudioContext, file: string, signal?: AbortSignal): Promise<AudioBuffer> {
+  const response = await fetch(`/audio/${file}`, { signal });
+  if (!response.ok) throw new Error(`Audio ${file}: HTTP ${response.status}`);
+  return ctx.decodeAudioData(await response.arrayBuffer());
+}
+
 export interface AudioState {
   volume: number;
   muted: boolean;
@@ -83,6 +105,10 @@ export class SoundEngine {
   private scoreBus: GainNode | null = null;
   private scoreTimer: ReturnType<typeof setInterval> | null = null;
   private scoreIndex = 0;
+  private scoreSource: AudioBufferSourceNode | null = null;
+  private scoreLoad: AbortController | null = null;
+  private recordings = new Map<string, AudioBuffer>();
+  private recordingsLoading = false;
   private listeners = new Set<(state: AudioState) => void>();
 
   get musicVolume(): number {
@@ -113,6 +139,14 @@ export class SoundEngine {
   arm(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
+    if (!this.recordingsLoading) {
+      this.recordingsLoading = true;
+      for (const cue of Object.values(RECORDED_CUES)) {
+        void loadRecording(ctx, cue.file).then((buffer) => {
+          if (this.ctx === ctx) this.recordings.set(cue.file, buffer);
+        }).catch(() => undefined);
+      }
+    }
     if (ctx.state === 'suspended') {
       void ctx.resume().then(() => {
         this.notify();
@@ -279,6 +313,22 @@ export class SoundEngine {
     if (!target) return;
     const master = target;
     const level = Math.min(1.4, Math.max(0.15, intensity));
+    const cue = RECORDED_CUES[id];
+    const recording = cue && this.recordings.get(cue.file);
+    if (cue && recording) {
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = recording;
+      gain.gain.value = cue.gain * level;
+      source.connect(gain);
+      gain.connect(master);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start();
+      return;
+    }
     switch (id) {
       case 'stone': {
         this.shapedBurst(ctx, master, { filter: 'lowpass', frequency: 620, q: 1.2, peak: 0.26 * level, attack: 0.004, decay: 0.15, sweepTo: 180 });
@@ -406,18 +456,39 @@ export class SoundEngine {
     this.notify();
   }
 
-  startScore(mode: 'menu' | 'battle'): void {
+  startScore(mode: ScoreMode): void {
     this.stopScore();
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const output = this.musicOut();
     if (!output) return;
+    const request = new AbortController();
+    this.scoreLoad = request;
+    const battle = mode === 'battle' || mode === 'classic';
+    void loadRecording(ctx, SCORE_FILES[mode], request.signal).then((buffer) => {
+      if (request.signal.aborted) return;
+      const bus = ctx.createGain();
+      bus.gain.value = battle ? 0.46 : 0.52;
+      bus.connect(output);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.connect(bus);
+      this.scoreBus = bus;
+      this.scoreSource = source;
+      source.start();
+    }).catch(() => {
+      if (!request.signal.aborted) this.playSynthScore(ctx, output, battle);
+    });
+  }
+
+  private playSynthScore(ctx: AudioContextLike, output: AudioNode, battle: boolean): void {
     const bus = ctx.createGain();
-    bus.gain.value = mode === 'battle' ? 0.38 : 0.55;
+    bus.gain.value = battle ? 0.38 : 0.55;
     bus.connect(output);
     this.scoreBus = bus;
     this.scoreIndex = 0;
-    const beat = mode === 'battle' ? 0.66 : 0.82;
+    const beat = battle ? 0.66 : 0.82;
     const chords = [
       [50, 57, 62, 65, 69, 65, 62, 57],
       [46, 53, 58, 62, 65, 62, 58, 53],
@@ -440,6 +511,11 @@ export class SoundEngine {
   }
 
   stopScore(): void {
+    this.scoreLoad?.abort();
+    this.scoreLoad = null;
+    this.scoreSource?.stop();
+    this.scoreSource?.disconnect();
+    this.scoreSource = null;
     if (this.scoreTimer !== null) clearInterval(this.scoreTimer);
     this.scoreTimer = null;
     this.scoreBus?.disconnect();
@@ -492,6 +568,8 @@ export class SoundEngine {
 
   dispose(): void {
     this.stopScore();
+    this.recordings.clear();
+    this.recordingsLoading = false;
     this.listeners.clear();
     this.musicBus = null;
     if (this.ctx) {

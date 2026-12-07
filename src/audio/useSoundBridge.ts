@@ -3,7 +3,7 @@ import { directorState } from '../animation/directorStatus';
 import { useGameStore } from '../store/useGameStore';
 import { cuesForGameOver, cuesForMove } from './cues';
 import { soundEngine } from './SoundEngine';
-import type { AudioState } from './SoundEngine';
+import type { AudioState, ScoreMode } from './SoundEngine';
 
 export function useAudioState(): AudioState {
   const [state, setState] = useState<AudioState>(soundEngine.state);
@@ -29,7 +29,6 @@ export function useSoundBridge(): void {
               (cue.id === 'clash' || cue.id === 'arcane' || cue.id === 'siege')) continue;
           soundEngine.play(cue.id, cue.intensity);
         }
-        return;
       }
       if (!previous.status.isGameOver && state.status.isGameOver) {
         for (const cue of cuesForGameOver(state.status, state.playerColor)) {
@@ -50,7 +49,7 @@ export function playInterfaceSound(): void {
   soundEngine.play('ui', 0.8);
 }
 
-export function useSoundtrack(mode: 'menu' | 'battle' | null): void {
+export function useSoundtrack(mode: ScoreMode | null): void {
   const { ready } = useAudioState();
   useEffect(() => {
     if (!mode || !ready) return;

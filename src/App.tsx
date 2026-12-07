@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { playInterfaceSound, useSoundBridge, useSoundtrack } from './audio/useSoundBridge';
+import type { ScoreMode } from './audio/SoundEngine';
 import { getChapter } from './campaign/chapters';
 import { FACTIONS } from './campaign/factions';
 import { evaluateMission, missionFromChapter } from './campaign/objectives';
@@ -50,7 +51,6 @@ export default function App(): JSX.Element {
   useCinematicClock();
   useClockTicker();
   useSoundBridge();
-  useSoundtrack(screen === 'menu' ? 'menu' : screen === 'battle' && !paused && !reviewing ? 'battle' : null);
   useAutosave();
 
   const cameraMode = useGameStore((state) => state.cameraMode);
@@ -59,6 +59,13 @@ export default function App(): JSX.Element {
   const isThinking = useGameStore((state) => state.isThinking);
   const isResolving = useGameStore((state) => state.isResolving);
   const mode = useGameStore((state) => state.mode);
+  let score: ScoreMode | null = null;
+  if (screen === 'menu' || screen === 'chapters' || screen === 'classic') {
+    score = screen === 'classic' ? 'menu' : screen;
+  } else if (screen === 'battle' && !paused && !reviewing && !status.isGameOver) {
+    score = mode === 'campaign' ? 'battle' : 'classic';
+  }
+  useSoundtrack(score);
 
   useEffect(() => {
     applyUiScale(useSettingsStore.getState().uiScale);
