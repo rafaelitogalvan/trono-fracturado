@@ -449,6 +449,7 @@ export interface Piece3DProps {
   piece: BoardPiece;
   selected: boolean;
   ghostId?: string;
+  contactShadow?: boolean;
 }
 
 function Emblem({
@@ -468,7 +469,7 @@ function Emblem({
   );
 }
 
-export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element {
+export function Piece3D({ piece, selected, ghostId, contactShadow = false }: Piece3DProps): JSX.Element {
   const materials = useMemo(() => materialsForColor(piece.color), [piece.color]);
   const Builder = BUILDERS[piece.type];
   const rootRef = useRef<THREE.Group>(null);
@@ -518,6 +519,12 @@ export function Piece3D({ piece, selected, ghostId }: Piece3DProps): JSX.Element
       rotation={[0, rotation, 0]}
       scale={scale}
     >
+      {contactShadow ? (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]} renderOrder={1}>
+          <circleGeometry args={[0.92, 20]} />
+          <meshBasicMaterial color="#05040a" transparent opacity={0.32} depthWrite={false} toneMapped={false} />
+        </mesh>
+      ) : null}
       {showModel ? <Pedestal materials={materials} /> : null}
       {showModel ? (
         <ModelBoundary onError={handleModelError} fallback={null}>

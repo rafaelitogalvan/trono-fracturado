@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import type { JSX } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getAmbience } from '../campaign/ambience';
+import { getAmbience, isOpenTerrain } from '../campaign/ambience';
 import { useGraphicsQuality } from '../settings/useGraphicsQuality';
 import { useGameStore } from '../store/useGameStore';
 
@@ -22,7 +22,7 @@ export function Atmosphere(): JSX.Element {
     () => ({
       background: new THREE.Color(ambience.background),
       fog: new THREE.Color(ambience.fog.color),
-      fogDensity: ambience.fog.density * 0.8,
+      fogDensity: ambience.fog.density * (isOpenTerrain(ambience.id) ? 1.45 : 0.8),
       key: new THREE.Color(ambience.key.color),
       keyIntensity: ambience.key.intensity * 1.18,
       keyPosition: new THREE.Vector3(

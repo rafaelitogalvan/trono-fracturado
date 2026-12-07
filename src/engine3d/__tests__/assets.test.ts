@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { GEO, PIECE_TOP, pieceHeight } from '../geometry';
@@ -174,8 +174,9 @@ describe('engine3d · texturas procedurales', () => {
     const textures = ['aerial_grass_rock', 'coast_sand_rocks_02', 'brown_mud_leaves_01', 'castle_brick_02_red'];
     for (const id of textures) {
       for (const map of ['diff', 'nor_gl', 'rough']) {
-        const file = new URL(`../../../public/textures/${id}_${map}_1k.jpg`, import.meta.url);
-        expect(existsSync(file), `falta ${id}_${map}_1k.jpg`).toBe(true);
+        const file = new URL(`../../../public/textures/${id}_${map}_512.jpg`, import.meta.url);
+        expect(existsSync(file), `falta ${id}_${map}_512.jpg`).toBe(true);
+        expect(statSync(file).size, `${id}_${map}_512.jpg pesa demasiado`).toBeLessThan(120_000);
       }
     }
     for (const hdri of ['kloofendal_48d_partly_cloudy_puresky_1k.hdr', 'dikhololo_night_1k.hdr']) {

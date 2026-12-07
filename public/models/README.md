@@ -74,3 +74,20 @@ Ceniza (`#b3a2ae`, emisivo 0.22). Se aplican `castShadow` y `receiveShadow` a to
 
 Los tres archivos publicados suman ~18,5 MB. Para reducir peso antes de empaquetar en Android conviene
 pasar `gltf-transform` con Draco o Meshopt y bajar las texturas a 1k; el cargador no cambia.
+
+## Compresión KTX2 (Basis Universal)
+
+Los 6 personajes se publican con texturas **KTX2 / ETC1S a 512×512** (`KHR_texture_basisu`), de modo
+que la GPU del teléfono las mantiene comprimidas en VRAM (≈175 KB por mapa en lugar de 1 MB).
+
+Cadena aplicada por personaje, sin tocar esqueleto ni clips (`idle`, `walk`, `attack`, `death`):
+
+```bash
+# 1. extensión EXT_texture_webp fuera + texturas a PNG 512
+node tools/shrink.mjs pawn.glb pawn-512.glb
+# 2. ETC1S con el CLI de KTX-Software (binario `ktx`)
+gltf-transform etc1s pawn-512.glb pawn.glb --quality 255
+```
+
+El runtime necesita `public/basis/basis_transcoder.js` y `.wasm`, que se cargan con `KTX2Loader`
+desde `src/engine3d/models/ktx2Support.ts`.

@@ -2,41 +2,88 @@ package com.tronofracturado.juego;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
 
 public final class MainActivity extends Activity {
     private static final String GAME_HOST = "appassets.androidplatform.net";
+    private static final String GAME_URL = "https://" + GAME_HOST + "/index.html";
+    private WebViewAssetLoader loader;
     private WebView gameView;
+    private boolean crashed;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        loader = new WebViewAssetLoader.Builder()
             .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
             .build();
-        gameView = new WebView(this);
-        gameView.setBackgroundColor(Color.rgb(16, 21, 23));
-        gameView.getSettings().setJavaScriptEnabled(true);
-        gameView.getSettings().setDomStorageEnabled(true);
-        gameView.getSettings().setAllowFileAccess(false);
-        gameView.getSettings().setAllowContentAccess(false);
-        gameView.setWebViewClient(new WebViewClient() {
-            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+        mountGame();
+        fullscreen();
+    }
+
+    private void mountGame() {
+        WebView view = new WebView(this);
+        view.setBackgroundColor(Color.rgb(16, 21, 23));
+        WebSettings settings = view.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        view.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView web, WebResourceRequest request) {
                 return loader.shouldInterceptRequest(request.getUrl());
             }
 
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            @Override public boolean shouldOverrideUrlLoading(WebView web, WebResourceRequest request) {
                 return request.isForMainFrame() && !GAME_HOST.equals(request.getUrl().getHost());
             }
+
+            @Override public boolean onRenderProcessGone(WebView web, RenderProcessGoneDetail detail) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail.didCrash()) {
+                    crashed = true;
+                }
+                releaseView(web);
+                if (!isFinishing() && !isDestroyed()) {
+                    mountGame();
+                }
+                return true;
+            }
         });
-        setContentView(gameView);
-        gameView.loadUrl("https://" + GAME_HOST + "/index.html");
-        fullscreen();
+        gameView = view;
+        setContentView(view);
+        view.loadUrl(GAME_URL);
+        crashed = false;
+    }
+
+    private void releaseView(WebView view) {
+        if (view == null) return;
+        setContentView(new View(this));
+        view.stopLoading();
+        view.setWebViewClient(new WebViewClient());
+        view.destroy();
+        if (gameView == view) gameView = null;
+    }
+
+    public boolean webViewCrashed() {
+        return crashed;
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -51,11 +98,16 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        gameView.evaluateJavascript(
-            "Boolean(document.querySelector('.battle, .option-backdrop'))",
+        WebView view = gameView;
+        if (view == null) {
+            finish();
+            return;
+        }
+        view.evaluateJavascript(
+            "Boolean(document.querySelector('.battle, .option-backdrop, .menu-shell, .campaign-map-screen, .classic-setup'))",
             active -> {
                 if ("true".equals(active)) {
-                    gameView.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))", null);
+                    view.evaluateJavascript("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))", null);
                 } else {
                     finish();
                 }
@@ -73,11 +125,9 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (gameView != null) {
-            setContentView(new View(this));
-            gameView.destroy();
-            gameView = null;
-        }
+        WebView view = gameView;
+        gameView = null;
+        releaseView(view);
         super.onDestroy();
     }
 }

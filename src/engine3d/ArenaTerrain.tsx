@@ -1,47 +1,23 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { JSX } from 'react';
-import { Environment, useGLTF, useTexture } from '@react-three/drei';
+import { Environment, Lightformer, useGLTF, useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { AmbienceId } from '../campaign/ambience';
-import { useGraphicsQuality } from '../settings/useGraphicsQuality';
+import { useGraphicsQuality, useIsMobileViewport } from '../settings/useGraphicsQuality';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { grassTuftCount } from './terrainProfile';
 import {
   TERRAIN_FLAT_RADIUS,
   TERRAIN_OUTER_RADIUS,
   TERRAIN_SEGMENTS,
-  bobbingTransform,
   mulberry32,
   particleCount,
   scatterField,
   terrainHeight,
-  windOffset,
 } from './terrainProfile';
 
 type Position = [number, number, number];
-type PropMotion = 'sway' | 'bob';
-type Prop = { model: string; at: Position; height: number; yaw?: number; motion?: PropMotion };
-
-const at = (model: string, x: number, z: number, height: number, yaw = 0, y = -0.6): Prop =>
-  ({ model, at: [x, y, z], height, yaw });
-
-const ROCKS = [at('rock', -6, -5.7, 0.7, -0.2), at('rock', 6.1, 4.7, 0.65, 0.9)];
-
-const PROPS: Record<AmbienceId, Prop[]> = {
-  meadow: [at('rock', -8.2, 3.4, 0.8, 0.6), ...ROCKS],
-  harvest: [at('rock', -7.4, 2.6, 0.9, 0.3), ...ROCKS],
-  coast: [
-    at('rock', 7.4, 5.1, 1.1, 0.5),
-    at('rock', -6.6, -4.2, 0.95, -0.4),
-    at('rock', 5.2, -6.4, 0.7, 1.2),
-  ],
-  dawn: [at('rock', -7.1, 4.9, 1.05, 0.2), ...ROCKS],
-  obsidian: [at('rock', -6, -4.6, 1.7), at('rock', 6, 4.4, 1.1, 0.75), at('rock', -0.3, -6.5, 1.1, 1.5)],
-  storm: [at('rock', 6, 4, 1.5), at('rock', -6.4, -3.3, 1.9, -0.6), at('rock', 7.6, -6.2, 1.2, 0.9)],
-  ruins: [at('rock', -6.7, -5.8, 1.6, -0.6), at('rock', 6.4, -6.1, 1.35, 0.7), at('rock', -6, 4.6, 0.9)],
-  inferno: [at('rock', -5.7, 4.6, 0.85), at('rock', 6.2, 4.8, 0.65), at('rock', 0.4, -6.9, 1.3, 0.4)],
-};
 
 type GroundKey = 'grass' | 'sand' | 'mud' | 'brick';
 
@@ -91,9 +67,9 @@ const WIND_SHADER_KEY = 'arena-grass-wind-v1';
 
 function useGroundMaterial(kind: GroundKey): THREE.MeshStandardMaterial {
   const id = GROUND_ASSET[kind];
-  const diff = useTexture(`/textures/${id}_diff_1k.jpg`);
-  const nor = useTexture(`/textures/${id}_nor_gl_1k.jpg`);
-  const rough = useTexture(`/textures/${id}_rough_1k.jpg`);
+  const diff = useTexture(`/textures/${id}_diff_512.jpg`);
+  const nor = useTexture(`/textures/${id}_nor_gl_512.jpg`);
+  const rough = useTexture(`/textures/${id}_rough_512.jpg`);
   return useMemo(() => {
     const albedo = diff.clone();
     albedo.colorSpace = THREE.SRGBColorSpace;
@@ -135,59 +111,30 @@ function Terrain({ kind }: { kind: GroundKey }): JSX.Element {
   return <mesh name="arena-ground" geometry={geometry} material={material} position={[0, -0.62, 0]} receiveShadow />;
 }
 
+const ENVIRONMENT_RESOLUTION = 128;
+const MOBILE_ENVIRONMENT_RESOLUTION = 64;
+
 function ArenaSky({ ambience }: { ambience: AmbienceId }): JSX.Element {
+  const mobile = useIsMobileViewport();
+  if (mobile) {
+    return (
+      <Environment resolution={MOBILE_ENVIRONMENT_RESOLUTION} frames={1} environmentIntensity={0.55} background={false}>
+        <Lightformer intensity={1.6} position={[0, 6, 4]} scale={[10, 10, 1]} color="#ffe8c8" />
+        <Lightformer intensity={0.7} position={[-6, 3, -5]} scale={[8, 8, 1]} color="#8ab4f8" />
+        <Lightformer intensity={0.4} position={[6, 2, -6]} scale={[8, 8, 1]} color="#ff8c3b" />
+      </Environment>
+    );
+  }
   const file = NIGHT_AMBIENCES.has(ambience) ? HDRI_NIGHT : HDRI_DAY;
   return (
     <Environment
       files={file}
       background
+      resolution={ENVIRONMENT_RESOLUTION}
       backgroundBlurriness={0.2}
       backgroundIntensity={ambience === 'inferno' ? 0.55 : 0.85}
       environmentIntensity={ambience === 'inferno' ? 0.7 : 1}
     />
-  );
-}
-
-function SceneryProp({ prop, wind }: { prop: Prop; wind: number }): JSX.Element {
-  const { scene } = useGLTF(`/scenery/${prop.model}.glb`);
-  const groupRef = useRef<THREE.Group>(null);
-  const asset = useMemo(() => {
-    const model = scene.clone(true);
-    const bounds = new THREE.Box3().setFromObject(model);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const height = Math.max(0.001, bounds.max.y - bounds.min.y);
-    model.position.sub(new THREE.Vector3(center.x, bounds.min.y, center.z));
-    model.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-        child.raycast = () => undefined;
-      }
-    });
-    return { model, height, blades: model.getObjectByName('Mill_Blades') };
-  }, [scene]);
-
-  const phase = useMemo(() => mulberry32(Math.round(prop.at[0] * 97 + prop.at[2] * 31))() * Math.PI * 2, [prop.at]);
-
-  useFrame((state, delta) => {
-    if (asset.blades) asset.blades.rotateZ(delta * 0.38 * wind);
-    const group = groupRef.current;
-    if (!group) return;
-    if (prop.motion === 'sway') {
-      group.rotation.z = windOffset(state.clock.elapsedTime * 0.55, phase, 0.045 * wind);
-      group.rotation.x = windOffset(state.clock.elapsedTime * 0.42, phase + 1.7, 0.028 * wind);
-    } else if (prop.motion === 'bob') {
-      const motion = bobbingTransform(state.clock.elapsedTime, phase);
-      group.position.y = prop.at[1] + motion.y;
-      group.rotation.z = motion.roll;
-      group.rotation.x = motion.pitch;
-    }
-  });
-
-  return (
-    <group ref={groupRef} position={prop.at} rotation={[0, prop.yaw ?? 0, 0]} scale={prop.height / asset.height}>
-      <primitive object={asset.model} />
-    </group>
   );
 }
 
@@ -395,9 +342,6 @@ export function ArenaTerrain({ ambience }: { ambience: AmbienceId }): JSX.Elemen
       <Terrain key={kind} kind={kind} />
       {coast ? <Surface asset="sand.glb" position={[0.1, -0.61, 0]} scale={[9.5, 0.74, 12]} /> : null}
       {aquatic ? <Water position={[16, -0.48, -0.5]} scale={[11, 0.44, 16]} /> : null}
-      {PROPS[ambience].map((prop) => (
-        <SceneryProp key={prop.model + prop.at.join(':')} prop={prop} wind={wind} />
-      ))}
       {tufts > 0 ? <GrassTufts count={tufts} wind={wind} /> : null}
       {ambience === 'ruins' || ambience === 'inferno' || ambience === 'storm' ? (
         <>

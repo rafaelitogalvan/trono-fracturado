@@ -41,7 +41,7 @@ jobs:
           mkdir -p package
           cp android/app/build/outputs/apk/debug/app-debug.apk package/Trono-Fracturado.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs package/Trono-Fracturado.apk
-          unzip -l package/Trono-Fracturado.apk | grep -E 'assets/(index.html|scenery/.*\.glb)'
+          unzip -l package/Trono-Fracturado.apk | grep -E 'assets/(index.html|basis/basis_transcoder\.wasm|models/.*\.glb|audio/voices/.*\.mp3)'
       - uses: actions/upload-artifact@v4
         with:
           name: Trono-Fracturado-Android

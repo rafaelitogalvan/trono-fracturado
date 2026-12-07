@@ -92,17 +92,37 @@ export function scatterField(
 ): ScatterPoint[] {
   if (count <= 0) return [];
   const random = mulberry32(seed);
+  const clusters = Math.max(6, Math.round(Math.sqrt(count) * 0.9));
+  const centers: { x: number; z: number; spread: number }[] = [];
+  for (let index = 0; index < clusters; index += 1) {
+    const angle = random() * Math.PI * 2;
+    const radius = Math.sqrt(
+      innerRadius * innerRadius + random() * (outerRadius * outerRadius - innerRadius * innerRadius),
+    );
+    centers.push({ x: Math.cos(angle) * radius, z: Math.sin(angle) * radius, spread: 0.5 + random() * 1.05 });
+  }
   const points: ScatterPoint[] = [];
   for (let index = 0; index < count; index += 1) {
+    const center = centers[Math.floor(random() * clusters) % clusters];
     const angle = random() * Math.PI * 2;
-    const radius = Math.sqrt(innerRadius * innerRadius + random() * (outerRadius * outerRadius - innerRadius * innerRadius));
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius;
+    const spread = Math.sqrt(random()) * center.spread * (0.55 + random() * 0.9);
+    let x = center.x + Math.cos(angle) * spread;
+    let z = center.z + Math.sin(angle) * spread;
+    const radius = Math.hypot(x, z);
+    if (radius < innerRadius) {
+      const push = (innerRadius + 0.08) / Math.max(radius, 1e-4);
+      x *= push;
+      z *= push;
+    } else if (radius > outerRadius) {
+      const pull = outerRadius / radius;
+      x *= pull;
+      z *= pull;
+    }
     points.push({
       x,
       z,
       y: terrainHeight(x, z),
-      scale: 0.72 + random() * 0.6,
+      scale: 0.58 + random() * 0.95,
       phase: random() * Math.PI * 2,
     });
   }

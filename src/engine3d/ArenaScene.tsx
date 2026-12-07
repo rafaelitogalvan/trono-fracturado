@@ -17,6 +17,7 @@ import { CAMERA_PRESETS } from './cameraPresets';
 import { AmbienceWeather } from './Weather';
 import { preloadBattleModels } from './models/modelPreload';
 import { useModelPreloadState } from './models/useModelAvailability';
+import { Ktx2Bootstrap } from './Ktx2Bootstrap';
 import { WebGLContextGuard } from './WebGLContextGuard';
 
 export function ArenaScene(): JSX.Element {
@@ -55,8 +56,9 @@ export function ArenaScene(): JSX.Element {
           toneMappingExposure: ambience.exposure,
         }}
       >
+        <Ktx2Bootstrap />
         <color attach="background" args={[ambience.background]} />
-        <fogExp2 attach="fog" args={[ambience.fog.color, ambience.fog.density]} />
+        <fogExp2 attach="fog" args={[ambience.fog.color, ambience.fog.density * (outdoors ? 1.45 : 1)]} />
         <Atmosphere />
         <Suspense fallback={null}><ArenaTerrain ambience={ambience.id} /></Suspense>
         {preload.ready ? <Board3D /> : null}

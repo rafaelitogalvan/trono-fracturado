@@ -222,7 +222,8 @@ export function Board3D(): JSX.Element {
   const playerColor = useGameStore((state) => state.playerColor);
   const ambienceId = useGameStore((state) => state.ambience);
   const selectedCosmetic = useCampaignStore((state) => state.selectedCosmetic);
-  const particleQuality = useGraphicsQuality().particles;
+  const quality = useGraphicsQuality();
+  const particleQuality = quality.particles;
   const squares = useMemo(() => allSquares(), []);
   const ambience = getAmbience(ambienceId);
   const outdoors = isOpenTerrain(ambienceId);
@@ -267,6 +268,7 @@ export function Board3D(): JSX.Element {
           key={`${piece.square}-${piece.color}-${piece.type}`}
           piece={piece}
           selected={selected === piece.square}
+          contactShadow={!quality.shadows}
         />
       ))}
       <CombatGhosts />

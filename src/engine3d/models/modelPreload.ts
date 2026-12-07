@@ -3,6 +3,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { PieceType } from '../../core/types';
 import { PIECE_TYPES, modelPath } from './pieceModels';
+import { attachKtx2 } from './ktx2Support';
 import { modelAvailability } from './modelRegistry';
 
 export interface ModelPreloadState {
@@ -58,7 +59,7 @@ class ModelPreloadRegistry {
   start(loader?: ModelLoaderLike): Promise<ModelPreloadState> {
     if (this.state.ready) return Promise.resolve(this.state);
     if (this.flight) return this.flight;
-    this.flight = this.run(loader ?? new GLTFLoader()).then((state) => {
+    this.flight = this.run(loader ?? createPieceLoader()).then((state) => {
       this.flight = null;
       return state;
     });
@@ -128,6 +129,12 @@ class ModelPreloadRegistry {
   private notify(): void {
     for (const listener of this.listeners) listener();
   }
+}
+
+function createPieceLoader(): GLTFLoader {
+  const loader = new GLTFLoader();
+  attachKtx2(loader);
+  return loader;
 }
 
 export const modelPreload = new ModelPreloadRegistry();

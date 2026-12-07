@@ -4,6 +4,7 @@ import { useAnimations, useGLTF } from '@react-three/drei';
 import type { PreloadedModel } from './models/modelPreload';
 import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { extendWithKtx2 } from './models/ktx2Support';
 import type { PieceColor, PieceType } from '../core/types';
 import { modelPath, resolveClipName } from './models/pieceModels';
 import type { PieceAnimation } from './models/pieceModels';
@@ -110,7 +111,7 @@ function ModelInstance({ gltf, type, color, onReady }: LoadedModelProps & { gltf
 }
 
 function GLTFModel(props: LoadedModelProps): JSX.Element {
-  const gltf = useGLTF(modelPath(props.type));
+  const gltf = useGLTF(modelPath(props.type), true, true, extendWithKtx2);
   return <ModelInstance gltf={gltf} {...props} />;
 }
 

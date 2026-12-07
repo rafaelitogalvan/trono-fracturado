@@ -1,6 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import type { JSX } from 'react';
-import { motion } from 'framer-motion';
 import { playInterfaceSound } from '../audio/useSoundBridge';
 import { FACTIONS } from '../campaign/factions';
 import { SCENARIO_LIST, getScenario } from '../campaign/scenarios';
@@ -12,8 +11,8 @@ import type { PieceColor } from '../core/types';
 import { useGameStore } from '../store/useGameStore';
 import { Crest } from './Crest';
 import { GameIcon } from './GameIcon';
-
-const ScenarioPreview = lazy(() => import('./ScenarioPreview'));
+import { OrnamentDivider, OrnamentFrame } from './OrnamentFrame';
+import ScenarioPreview from './ScenarioPreview';
 
 interface ClassicSetupProps {
   onStart: () => void;
@@ -53,116 +52,115 @@ export function ClassicSetup({ onStart, onBack }: ClassicSetupProps): JSX.Elemen
   };
 
   return (
-    <main className="classic-setup match-setup">
-      <header className="classic-header">
-        <button type="button" className="ghost-button" onClick={onBack}>
-          ← Campamento
-        </button>
-        <div>
-          <h1 className="chapters-title">Batalla campal</h1>
-        </div>
-      </header>
+    <main className="skirmish-screen">
+      <section className="skirmish-stage" aria-label="Batalla campal">
+        <header className="chapters-bar">
+          <button type="button" className="bar-button" onClick={onBack}>
+            ← Campamento
+          </button>
+          <p className="bar-banner">
+            Batalla campal <em>Partida libre</em>
+          </p>
+          <span className="bar-coins" aria-hidden="true">
+            {scenarioIndex + 1}/{SCENARIO_LIST.length}
+          </span>
+        </header>
 
-      <section className="scenario-carousel" aria-label="Selector de arena"
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-            event.preventDefault();
-            slide(event.key === 'ArrowLeft' ? -1 : 1);
-          }
-        }}>
-        <div className="scenario-preview">
-          <Suspense fallback={<p className="scene-preview-placeholder">Cargando vista previa…</p>}>
-            <ScenarioPreview ambience={selectedScenario.ambience} />
-          </Suspense>
-          <button type="button" className="field-icon scene-arrow is-prev" aria-label="Arena anterior" onClick={() => slide(-1)}><GameIcon name="left" /></button>
-          <button type="button" className="field-icon scene-arrow is-next" aria-label="Arena siguiente" onClick={() => slide(1)}><GameIcon name="right" /></button>
-        </div>
-        <div className="scenario-caption" aria-live="polite">
-          <div><h2>{selectedScenario.name}</h2><p>{selectedScenario.blurb}</p></div>
-          <span className="scenario-position">{scenarioIndex + 1} / {SCENARIO_LIST.length}</span>
+        <div
+          className="scenario-stage"
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+              event.preventDefault();
+              slide(event.key === 'ArrowLeft' ? -1 : 1);
+            }
+          }}
+        >
+          <ScenarioPreview ambience={selectedScenario.ambience} />
+          <button type="button" className="field-icon scene-arrow is-prev" aria-label="Arena anterior" onClick={() => slide(-1)}>
+            <GameIcon name="left" />
+          </button>
+          <button type="button" className="field-icon scene-arrow is-next" aria-label="Arena siguiente" onClick={() => slide(1)}>
+            <GameIcon name="right" />
+          </button>
+          <div className="scenario-caption" aria-live="polite">
+            <div>
+              <h2>{selectedScenario.name}</h2>
+              <p>{selectedScenario.blurb}</p>
+            </div>
+            <span className="scenario-position">{scenarioIndex + 1} / {SCENARIO_LIST.length}</span>
+          </div>
         </div>
       </section>
 
-      <section className="classic-block">
-        <h2 className="panel-title">Estandarte</h2>
-        <div className="menu-sides">
-          {(['w', 'b'] as PieceColor[]).map((color) => {
-            const faction = FACTIONS[color === 'w' ? 'dawn' : 'ash'];
-            const active = playerColor === color;
-            return (
-              <motion.button
-                type="button"
-                key={color}
-                aria-pressed={active}
-                className={`faction-card ${active ? 'is-active' : ''}`}
-                onClick={() => {
-                  setPlayerColor(color);
-                }}
-                whileHover={{ y: -4 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-              >
-                <Crest faction={faction.id} size={64} />
-                <span className="faction-name">{faction.name}</span>
-                <span className="faction-side">{color === 'w' ? 'Blancas' : 'Negras'}</span>
-              </motion.button>
-            );
-          })}
-        </div>
-      </section>
+      <aside className="skirmish-panel" aria-label="Configuración de la partida">
+        <OrnamentFrame tone="iron" label="Configuración" className="skirmish-frame">
+          <div className="skirmish-scroll">
+            <h2 className="skirmish-heading">Estandarte</h2>
+            <div className="skirmish-factions">
+              {(['w', 'b'] as PieceColor[]).map((color) => {
+                const faction = FACTIONS[color === 'w' ? 'dawn' : 'ash'];
+                const active = playerColor === color;
+                return (
+                  <button
+                    type="button"
+                    key={color}
+                    aria-pressed={active}
+                    className={`skirmish-faction is-${color === 'w' ? 'dawn' : 'ash'} ${active ? 'is-active' : ''}`}
+                    onClick={() => setPlayerColor(color)}
+                  >
+                    <Crest faction={faction.id} size={34} />
+                    <span className="skirmish-faction-name">{faction.name}</span>
+                    <span className="skirmish-faction-side">{color === 'w' ? 'Blancas' : 'Negras'}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-      <section className="classic-block">
-        <h2 className="panel-title">Comandante enemigo</h2>
-        <div className="difficulty-grid difficulty-grid-wide">
-          {BOT_LEVELS.map((level) => {
-            const profile = BOT_PROFILES[level];
-            return (
-              <button
-                type="button"
-                key={level}
-                aria-pressed={level === difficulty}
-                className={`difficulty-card ${level === difficulty ? 'is-active' : ''}`}
-                onClick={() => {
-                  setDifficulty(level);
-                }}
-              >
-                <span className="difficulty-label">{profile.label}</span>
-                <span className="difficulty-rating">ELO {profile.rating}</span>
-                <span className="difficulty-copy">{profile.description}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+            <OrnamentDivider />
 
-      <section className="classic-block">
-        <h2 className="panel-title">Reloj</h2>
-        <div className="segmented segmented-wide">
-          {TIME_CONTROL_IDS.map((id) => (
-            <button
-              type="button"
-              key={id}
-              aria-pressed={id === timeControl}
-              className={`segment ${id === timeControl ? 'is-active' : ''}`}
-              onClick={() => {
-                setTimeControl(id);
-              }}
-            >
-              {TIME_CONTROLS[id].label}
-            </button>
-          ))}
-        </div>
-        <p className="panel-hint">{TIME_CONTROLS[timeControl].description}</p>
-      </section>
+            <h2 className="skirmish-heading">Comandante enemigo</h2>
+            <div className="skirmish-levels">
+              {BOT_LEVELS.map((level) => {
+                const profile = BOT_PROFILES[level];
+                return (
+                  <button
+                    type="button"
+                    key={level}
+                    aria-pressed={level === difficulty}
+                    className={`skirmish-level ${level === difficulty ? 'is-active' : ''}`}
+                    onClick={() => setDifficulty(level)}
+                  >
+                    <span className="skirmish-level-name">{profile.label}</span>
+                    <span className="skirmish-level-elo">{profile.rating}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-      <motion.button
-        type="button"
-        className="start-button"
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
-        onClick={launcher}
-      >
-        Iniciar partida
-      </motion.button>
+            <OrnamentDivider />
+
+            <h2 className="skirmish-heading">Reloj</h2>
+            <div className="skirmish-clock">
+              {TIME_CONTROL_IDS.map((id) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={id === timeControl}
+                  className={`segment ${id === timeControl ? 'is-active' : ''}`}
+                  onClick={() => setTimeControl(id)}
+                >
+                  {TIME_CONTROLS[id].label}
+                </button>
+              ))}
+            </div>
+            <p className="panel-hint">{TIME_CONTROLS[timeControl].description}</p>
+          </div>
+
+          <button type="button" className="gold-button skirmish-start" onClick={launcher}>
+            Iniciar partida
+          </button>
+        </OrnamentFrame>
+      </aside>
     </main>
   );
 }

@@ -180,22 +180,23 @@ export function cinematicScale(intensity: CinematicIntensity): number {
   return 1;
 }
 
-export const MOBILE_DPR_CAP = 1.25;
+export const MOBILE_DPR_CAP = 1.2;
 
 export const MOBILE_SHADOW_SIZE = 512;
 
-export function mobileQuality(base: GraphicsQuality): GraphicsQuality {
-  const cap: [number, number] = [1, Math.min(base.dpr[1], MOBILE_DPR_CAP)];
+export function mobileQuality(base: GraphicsQuality, preset: GraphicsPreset = 'high'): GraphicsQuality {
+  const cap: [number, number] = [1, preset === 'high' ? Math.min(base.dpr[1], MOBILE_DPR_CAP) : 1];
   return {
     ...base,
     dpr: cap,
     bloom: false,
     bloomIntensity: 0,
+    shadows: preset === 'high',
     shadowMapSize: Math.min(base.shadowMapSize, MOBILE_SHADOW_SIZE),
   };
 }
 
 export function deviceQuality(preset: GraphicsPreset, mobile: boolean): GraphicsQuality {
   const base = GRAPHICS_QUALITY[preset];
-  return mobile ? mobileQuality(base) : base;
+  return mobile ? mobileQuality(base, preset) : base;
 }

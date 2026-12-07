@@ -9,9 +9,10 @@ import { Brazier } from '../engine3d/Brazier';
 import { GEO, TILE_HEIGHT, squareToWorld } from '../engine3d/geometry';
 import { tileMaterialFor } from '../engine3d/materials';
 import { preloadBattleModels } from '../engine3d/models/modelPreload';
+import { Ktx2Bootstrap } from '../engine3d/Ktx2Bootstrap';
 import { WebGLContextGuard } from '../engine3d/WebGLContextGuard';
 import { Piece3D } from '../engine3d/PieceFactory';
-import { useGraphicsQuality } from '../settings/useGraphicsQuality';
+import { useGraphicsQuality, useIsMobileViewport } from '../settings/useGraphicsQuality';
 
 const FORMATION: { type: PieceType; color: PieceColor; file: string; rank: string }[] = [
   { type: 'r', color: 'w', file: 'a', rank: '1' },
@@ -66,7 +67,7 @@ function SceneDisposer(): null {
   return null;
 }
 
-function MenuStage(): JSX.Element {
+function MenuCanvas(): JSX.Element {
   const quality = useGraphicsQuality();
   const squares = useMemo(() => allSquares(), []);
   const pieces = useMemo<BoardPiece[]>(
@@ -93,6 +94,7 @@ function MenuStage(): JSX.Element {
       gl={{ antialias: true }}
     >
       <SceneDisposer />
+      <Ktx2Bootstrap />
       <WebGLContextGuard onChange={() => undefined} />
       <color attach="background" args={['#080609']} />
       <fogExp2 attach="fog" args={['#0d0a10', 0.045]} />
@@ -147,4 +149,25 @@ function MenuStage(): JSX.Element {
   );
 }
 
-export default MenuStage;
+function MenuBackdrop(): JSX.Element {
+  return (
+    <div className="menu-stage-flat" aria-hidden="true">
+      <div className="menu-stage-haze" />
+      <div className="menu-stage-torches">
+        {[0, 1, 2, 3].map((index) => <span key={`torch-${index}`} className={`menu-stage-torch is-${index}`} />)}
+      </div>
+      <div className="menu-stage-embers">
+        {Array.from({ length: 18 }, (_, index) => (
+          <span key={`ember-${index}`} style={{ animationDelay: `${(index * 0.47) % 6}s`, left: `${(index * 37) % 100}%` }} />
+        ))}
+      </div>
+      <div className="menu-stage-floor" />
+    </div>
+  );
+}
+
+export default function MenuStage(): JSX.Element {
+  const mobile = useIsMobileViewport();
+  if (mobile) return <MenuBackdrop />;
+  return <MenuCanvas />;
+}

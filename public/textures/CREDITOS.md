@@ -1,7 +1,7 @@
 # Texturas PBR
 
-Mapas de 1k en `.jpg` descargados de [Poly Haven](https://polyhaven.com) (CC0).
-Cada recurso incluye `diff` (albedo), `nor_gl` (normal OpenGL) y `rough` (rugosidad).
+Mapas de Poly Haven (CC0) reescalados a **512×512** en `.jpg` para mantener baja la VRAM del WebView.
+Cada recurso incluye `diff` (albedo), `nor_gl` (normal OpenGL) y `rough` (rugosidad), entre 23 y 90 KB.
 
 | Recurso | Arena |
 | --- | --- |
@@ -11,7 +11,6 @@ Cada recurso incluye `diff` (albedo), `nor_gl` (normal OpenGL) y `rough` (rugosi
 | `castle_brick_02_red` | Fortalezas, ruinas e infierno |
 
 La malla de césped instanciada (`public/scenery/grass_medium_01.glb`) proviene de *Grass Medium 01*
-de Poly Haven: se convirtió a GLB con `gltf-transform`, se fusionaron sus mallas en una sola y
-sus texturas se redimensionaron a 512 px en WebP (1,14 MB).
+de Poly Haven, con texturas redimensionadas a 512 px en WebP.
 
 CC0 no exige atribución; se acredita por cortesía.
