@@ -2,6 +2,9 @@ import type { CharacterId } from '../campaign/characters';
 
 export const PORTRAIT_SOURCES: Partial<Record<CharacterId, string[]>> = {
   alistair: ['/portraits/alistair.webp', '/portraits/alistair.jpg'],
+  lyra: ['/portraits/lyra.jpg'],
+  aldric: ['/portraits/aldric.jpg'],
+  valeria: ['/portraits/valeria.jpg'],
   vespera: ['/portraits/vespera.webp', '/portraits/vespera.jpg'],
   malakor: ['/portraits/malakor.webp', '/portraits/malakor.jpg'],
 };

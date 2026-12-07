@@ -20,7 +20,8 @@ export function PortraitAvatar({
   className = '',
 }: PortraitAvatarProps): JSX.Element {
   const sources = portraitSources(character.id);
-  const [source, setSource] = useState(0);
+  const [failedSource, setFailedSource] = useState<{ id: Character['id']; next: number }>();
+  const source = failedSource?.id === character.id ? failedSource.next : 0;
   const hasImage = source < sources.length;
 
   return (
@@ -32,6 +33,7 @@ export function PortraitAvatar({
       <span className="portrait-avatar-frame" aria-hidden="true" />
       {hasImage ? (
         <img
+          key={character.id}
           className="portrait-avatar-image"
           src={sources[source]}
           alt={`Retrato de ${character.name}`}
@@ -41,7 +43,7 @@ export function PortraitAvatar({
           decoding="async"
           draggable={false}
           onError={() => {
-            setSource((value) => value + 1);
+            setFailedSource({ id: character.id, next: source + 1 });
           }}
         />
       ) : (

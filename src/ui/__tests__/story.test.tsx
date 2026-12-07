@@ -20,6 +20,9 @@ describe('historia · retratos de comandantes', () => {
     expect(portraitSources('malakor')).toHaveLength(2);
     expect(hasRealPortrait('alistair')).toBe(true);
     expect(hasRealPortrait('orrin')).toBe(false);
+    for (const id of ['lyra', 'aldric', 'valeria'] as const) {
+      expect(portraitSources(id)).toEqual([`/portraits/${id}.jpg`]);
+    }
   });
 
   it('monta la imagen real con marco circular', () => {
