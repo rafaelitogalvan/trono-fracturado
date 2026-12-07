@@ -105,7 +105,7 @@ describe('engine3d · materiales y facciones', () => {
     for (const marker of [arena.goldRing, arena.arcaneRing, arena.crimsonRing, arena.lastMovePlate]) {
       expect(marker.blending).toBe(THREE.NormalBlending);
       expect(marker.opacity).toBeLessThan(0.6);
-      expect(marker.toneMapped).toBe(true);
+      expect(marker.toneMapped).toBe(false);
     }
   });
 
