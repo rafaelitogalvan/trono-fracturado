@@ -3210,17 +3210,22 @@ button:disabled {
 }
 
 .review-panel .modal-title {
+  font-family: ui-monospace, monospace;
+  font-variant: normal;
   text-transform: none;
 }
 
 .review-board {
   flex: 0 0 auto;
-  width: min(420px, 82vw, max(160px, calc(100dvh - 225px)));
+  width: min(420px, 82vw, max(128px, calc(88dvh - 185px)));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
 }
 
 .review-square {
   position: relative;
-  font-size: clamp(1.125rem, min(6vw, 7dvh), 2.65rem);
+  min-width: 0;
+  min-height: 0;
+  font-size: clamp(1rem, min(5vw, 6dvh), 2.5rem);
 }
 
 .review-square.is-dark {
